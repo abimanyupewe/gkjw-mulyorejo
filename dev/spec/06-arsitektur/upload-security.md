@@ -2,7 +2,7 @@
 
 Aturan upload file. Menggantikan DevDoc §17.7 dan Security Specification §11 yang mewajibkan malware scanning, karena scanning ditunda (ADR-012).
 
-**Versi:** 0.1 · **Status:** Draft · **Terakhir diperbarui:** 2026-11-26
+**Versi:** 0.2 · **Status:** Draft · **Terakhir diperbarui:** 2026-11-28
 
 ## 1. Batas yang diterima
 
@@ -21,6 +21,8 @@ MVP tidak memakai malware scanning. Keputusan ini tercatat di ADR-012 beserta ri
 | :--- | :--- | :--- | :--- | :--- |
 | Foto anggota | jpg, jpeg, png, webp | `image/jpeg`, `image/png`, `image/webp` | 5 MB | members |
 | Foto galeri | jpg, jpeg, png, webp | idem | 5 MB | gallery, content |
+| Gambar website | jpg, jpeg, png, webp | idem | 5 MB | website-config (logo, hero tema, OG image) |
+| Favicon | png | `image/png` | 1 MB | website-config (512×512) |
 | Dokumen | pdf, docx, xlsx | `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | 20 MB | documents, administration |
 | Import keuangan | xlsx, csv | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `text/csv` | 10 MB | finance |
 
@@ -40,13 +42,13 @@ Alasan `svg` ditolak: dapat memuat script.
 | 6 | Dimensi gambar (bila gambar): min 300×300, maks 6000×6000 | `UPLOAD_IMAGE_DIMENSION_INVALID` |
 | 7 | Rasio gambar: galeri dan foto anggota 1:1; banner dan hero 16:9 | `UPLOAD_IMAGE_ASPECT_INVALID` |
 
-Catatan rasio: PRD §6.13 menetapkan galeri 16:9, sedangkan foto anggota tidak pernah didefinisikan. Keputusan di sini: **foto anggota dan galeri 1:1**, banner/hero 16:9. Galeri 16:9 di PRD dianggap salah dan dikoreksi di `domains/gallery/ui.md` saat domain ditulis.
+Catatan rasio: PRD §6.13 menetapkan galeri 16:9, sedangkan foto anggota tidak pernah didefinisikan. Keputusan di sini: **foto anggota dan galeri 1:1**, banner/hero 16:9, cover konten dan OG image 16:9. Galeri 16:9 di PRD dianggap salah dan dikoreksi di `domains/gallery/requirement.md` dan `ui.md`.
 
 ## 4. Penamaan dan path
 
 - Nama file: `${uuidv7}.${ext}`. Contoh `0193f2c4-5a6b-7c8d-9e0f-112233445566.jpg`.
 - Nama asli disimpan di database (`original_name`) hanya untuk ditampilkan, tidak untuk path.
-- Path publik: `public/{module}/{yyyy}/{mm}/{uuid}.{ext}`.
+- Path publik: `public/{module}/{yyyy}/{mm}/{uuid}.{ext}` (mis. `public/gallery/...`, `public/content/...`, `public/website/...`).
 - Path privat: `private/{module}/{yyyy}/{mm}/{uuid}.{ext}`.
 - Tidak ada path yang memakai input pengguna tanpa sanitasi. `..`, `/`, `\`, dan karakter kontrol ditolak.
 
@@ -54,7 +56,8 @@ Catatan rasio: PRD §6.13 menetapkan galeri 16:9, sedangkan foto anggota tidak p
 
 | Jenis | Provider | Akses |
 | :--- | :--- | :--- |
-| Media publik (galeri, konten, foto anggota yang tampil di publik) | Cloudinary | URL publik, transformasi ukuran di CDN |
+| Media publik (galeri, konten, logo/favicon/hero website, foto anggota yang tampil di publik) | Cloudinary | URL publik, transformasi ukuran di CDN |
+| Dokumen publik | Object storage publik terpisah | URL publik; aplikasi tetap memaksa `Content-Disposition: attachment` |
 | Dokumen privat, dokumen administrasi | Object storage privat (bucket tanpa public access) | Signed URL 5 menit |
 | File sementara / import | Bucket privat, dihapus setelah diproses (maks 24 jam) | Tidak dapat diakses langsung |
 
@@ -67,6 +70,8 @@ Foto anggota dianggap media internal: disimpan privat, disajikan lewat signed UR
 - `Content-Type` diambil dari allowlist, bukan dari file.
 - Tidak ada iframe, `<object>`, atau preview inline untuk PDF.
 - Setiap unduhan dokumen privat dicatat di audit log: aktor, dokumen, waktu, IP.
+- Dokumen publik tetap disajikan dengan `Content-Disposition: attachment` dan `nosniff`; tidak ada preview inline.
+- Dokumen publik dan privat memakai bucket/origin terpisah agar perubahan visibilitas tidak membocorkan URL lama.
 
 ## 7. Gambar
 

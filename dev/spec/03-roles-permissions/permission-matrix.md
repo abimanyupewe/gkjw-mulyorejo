@@ -133,11 +133,12 @@ Aturan ADR-015:
 
 | Permission | Deskripsi | Role |
 | :--- | :--- | :--- |
-| `documents.read` | Melihat dokumen publik internal | AG, PDT, KM, SEKR, BU |
+| `documents.read` | Melihat metadata dokumen di CMS | AG, PDT, KM, SEKR, BU |
 | `documents.private.read` † | Mengunduh dokumen privat | AG, SEKR, BU |
 | `documents.upload` | Upload dokumen | AG, SEKR |
 | `documents.update` | Mengubah metadata dan versi dokumen | AG, SEKR |
-| `documents.archive` | Mengarsipkan dokumen | AG, SEKR |
+| `documents.archive` | Mengarsipkan dan memulihkan dokumen | AG, SEKR |
+| `documents.number.manage` | Mengelola format dan sequence nomor dokumen | AG |
 | `notifications.read` | Melihat notifikasi miliknya | semua role CMS |
 | `notifications.send` | Mengirim notifikasi manual | AG |
 | `notifications.template.manage` | Mengelola template notifikasi | AG |

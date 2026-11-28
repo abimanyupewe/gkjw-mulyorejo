@@ -95,12 +95,12 @@ Route handler maksimal berisi: parsing input, validasi, pemanggilan use case, ma
 | Events | `modules/events` | `events`, `event_schedules`, `event_participants` | `events.*` |
 | Administration | `modules/administration` | `administration_types`, `administration_requirements`, `administrations`, `administration_participants`, `administration_submissions`, `administration_documents`, `administration_histories`, `death_confirmations` | `administration.*` |
 | Finance | `modules/finance` | `financial_accounts`, `chart_of_accounts`, `transaction_categories`, `financial_transactions`, `transaction_approvals`, `journals`, `journal_lines`, `transfers`, `financial_periods`, `opening_balances`, `financial_import_batches` | `finance.*` |
-| Content | `modules/content` | `content`, `content_revisions` | `content.*` |
+| Content | `modules/content` | `content_categories`, `content_tags`, `content`, `content_tag_assignments`, `content_media`, `content_revisions` | `content.*` |
 | Gallery | `modules/gallery` | `gallery_images` | `gallery.*` |
 | Website config | `modules/website-config` | `navigation_items`, `announcement_bars`, `seasonal_themes`, `website_settings` | `website_config.*` |
 | Notifications | `modules/notifications` | `notifications`, `notification_templates`, `notification_delivery_logs` | `notifications.*` |
-| Documents | `modules/documents` | `documents`, `document_versions` | `documents.*` |
-| FAQ | `modules/faq` | `faqs`, `faq_categories` | `faq.*` |
+| Documents | `modules/documents` | `documents`, `document_versions`, `document_number_rules` | `documents.*` |
+| FAQ | `modules/faq` | `faq_categories`, `faqs`, `faq_revisions` | `faq.*` |
 | Contact | `modules/contact` | `contact_messages`, `contact_replies` | `contact.*` |
 | Reporting | `modules/reporting` | `scheduled_reports` | `reporting.*` |
 | Audit log | `modules/audit-log` | `audit_logs` | `audit_log.*` |
@@ -121,6 +121,7 @@ Aturan lintas modul:
 | Semua modul | Auth | `getCurrentActor()`, `requirePermission()` |
 | Members | Families | `getFamilySummary(memberId)` |
 | Worship, Events, Administration | Members | `findMemberSummary(id)`, `assertMemberActive(id)` |
+| Content | Events | `getEventSummary(id)` untuk kartu event terkait |
 | Finance | Ministries | `listCommissionAccounts()` lewat service |
 | Notifications | Semua | event `NotificationRequested` |
 | Reporting | Semua | read model khusus, tidak memakai repository langsung |

@@ -67,8 +67,8 @@ Detail di `06-arsitektur/` dan ADR terkait. Angka minimum:
 | :--- | :--- | :--- |
 | `POST /api/v1/auth/login` | 5 / 15 menit | username + IP |
 | `POST /api/v1/auth/forgot-password` | 3 / 60 menit | email + IP |
-| `POST /api/v1/contact` | 3 / 10 menit | email, 10 / 10 menit per IP |
-| `POST /api/v1/events/:id/registrations` | 5 / 10 menit | IP |
+| `POST /api/v1/public/contact` | 3 / 10 menit | email, 10 / 10 menit per IP |
+| `POST /api/v1/public/events/:slug/registrations` | 5 / jam | IP |
 | Endpoint CMS lain | 300 / menit | user ID |
 | Endpoint publik lain | 100 / menit | IP |
 

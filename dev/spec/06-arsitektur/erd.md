@@ -178,12 +178,12 @@ Daftar entitas per domain. Relasi detail menyusul saat domain ditulis.
 | events | `events`, `event_schedules`, `event_registrations`, `event_participants` | participant → members atau data eksternal |
 | administration | `administration_types`, `administration_requirements`, `administrations`, `administration_participants`, `administration_submissions`, `administration_documents`, `administration_histories`, `death_confirmations` | participant → members, administration |
 | finance | `chart_of_accounts`, `financial_accounts`, `transaction_categories`, `financial_transactions`, `transaction_approvals`, `financial_periods`, `journals`, `journal_lines`, `transfers`, `opening_balances`, `financial_import_batches` | transaction → accounts, journals → transactions |
-| content | `content`, `content_categories`, `content_tags`, `content_revisions` | content → event opsional |
+| content | `content_categories`, `content_tags`, `content`, `content_tag_assignments`, `content_media`, `content_revisions` | content → event opsional; media/revisi → content |
 | gallery | `gallery_images` | — |
 | website-config | `navigation_items`, `announcement_bars`, `seasonal_themes`, `website_settings` | — |
 | notifications | `notifications`, `notification_recipients`, `notification_templates`, `notification_rules`, `notification_delivery_logs` | recipient → users |
-| documents | `documents`, `document_versions` | dokumen → administration opsional |
-| faq | `faq_categories`, `faqs` | — |
+| documents | `documents`, `document_versions`, `document_number_rules` | dokumen → administration opsional |
+| faq | `faq_categories`, `faqs`, `faq_revisions` | revisi → faq |
 | contact | `contact_messages`, `contact_replies` | reply → messages, users |
 | reporting | `scheduled_reports` | → users |
 | audit-log | `audit_logs` | actor → users (tanpa FK agar tetap ada bila user dihapus) |
@@ -201,6 +201,7 @@ Daftar entitas per domain. Relasi detail menyusul saat domain ditulis.
 | `administration_participants.member_id` | `members.id` | Peserta administrasi |
 | `user_scopes.commission_id` | `ministries.id` | Scope bendahara komisi |
 | `notifications.created_by` | `users.id` | Pengirim notifikasi |
+| `content.event_id` | `events.id` (nullable) | Konten terkait event |
 | `documents.administration_id` | `administrations.id` | Dokumen administrasi |
 
 Larangan: tidak ada FK dari `audit_logs` dan `system_error_logs` ke `users`, agar catatan historis tetap valid setelah akun dinonaktifkan. Simpan `actor_id` dan `actor_label` sebagai nilai.
@@ -217,7 +218,11 @@ Larangan: tidak ada FK dari `audit_logs` dan `system_error_logs` ke `users`, aga
 | `audit_logs` | `(created_at DESC)`, `(actor_id, created_at DESC)`, `(entity_type, entity_id)` |
 | `notifications` | `(created_at DESC)` + index per recipient |
 | `financial_transactions` | `(account_id, transaction_date DESC)`, `(status)` |
-| `gallery_images` | `(documentation_date DESC)`, `(created_at DESC)` |
+| `content` | `(status, published_at DESC)`, `(type, status)`, `(category_id)`, `(event_id) WHERE event_id IS NOT NULL` |
+| `gallery_images` | `(is_published, documentation_date DESC) WHERE deleted_at IS NULL`, `(slug)`, `lower(title)` |
+| `documents` | `(visibility, status, document_date DESC)`, `(category, status)`, `(document_number)`, GIN `(tags)` |
+| `faqs` | `(status, category_id, published_at DESC)`, `(is_featured, featured_order) WHERE is_featured` |
+| `contact_messages` | `(status, created_at DESC)`, `(lower(email), created_at DESC)` |
 
 Semua kolom yang dipakai filter dan sort di `api.md` wajib punya index. Index parsial dipakai untuk constraint "aktif".
 

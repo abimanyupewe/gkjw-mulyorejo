@@ -2,7 +2,7 @@
 
 Indeks dan peta status seluruh spesifikasi di `dev/spec/`.
 
-**Versi:** 0.1 · **Status:** Draft · **Terakhir diperbarui:** 2026-11-27
+**Versi:** 0.2 · **Status:** Draft · **Terakhir diperbarui:** 2026-11-28
 
 ## 1. Status keseluruhan
 
@@ -13,7 +13,7 @@ Indeks dan peta status seluruh spesifikasi di `dev/spec/`.
 | Wave 2 | `organization`, `ministries`, `worship` | Selesai (Draft) | 15 |
 | Wave 3 | `events`, `administration` | Selesai (Draft) | 10 |
 | Wave 4 | `finance` | Selesai (Draft) | 5 |
-| Wave 5 | `content`, `gallery`, `website-config`, `faq`, `contact`, `documents` | Belum dimulai | — |
+| Wave 5 | `content`, `gallery`, `website-config`, `faq`, `contact`, `documents` | Selesai (Draft) | 30 |
 | Wave 6 | `notifications`, `reporting`, `audit-log`, `monitoring`, `backup` | Belum dimulai | — |
 
 Dokumen lama di `dev/` dan `dev/doc/` tetap menjadi arsip dan tidak diubah. Bila terjadi perbedaan, dokumen di `dev/spec/` yang berlaku.
@@ -39,7 +39,19 @@ dev/spec/
 └── domains/
     ├── auth/                    ← requirement, data, api, ui, test
     ├── members/
-    └── families/
+    ├── families/
+    ├── organization/
+    ├── ministries/
+    ├── worship/
+    ├── events/
+    ├── administration/
+    ├── finance/
+    ├── content/
+    ├── gallery/
+    ├── website-config/
+    ├── faq/
+    ├── contact/
+    └── documents/
 ```
 
 ## 3. Urutan baca
@@ -61,6 +73,18 @@ Untuk implementasi baru:
 | Auth | [requirement](domains/auth/requirement.md) | [data](domains/auth/data.md) | [api](domains/auth/api.md) | [ui](domains/auth/ui.md) | [test](domains/auth/test.md) | Ya |
 | Members | [requirement](domains/members/requirement.md) | [data](domains/members/data.md) | [api](domains/members/api.md) | [ui](domains/members/ui.md) | [test](domains/members/test.md) | Ya |
 | Families | [requirement](domains/families/requirement.md) | [data](domains/families/data.md) | [api](domains/families/api.md) | [ui](domains/families/ui.md) | [test](domains/families/test.md) | Ya |
+| Organization | [requirement](domains/organization/requirement.md) | [data](domains/organization/data.md) | [api](domains/organization/api.md) | [ui](domains/organization/ui.md) | [test](domains/organization/test.md) | Ya |
+| Ministries | [requirement](domains/ministries/requirement.md) | [data](domains/ministries/data.md) | [api](domains/ministries/api.md) | [ui](domains/ministries/ui.md) | [test](domains/ministries/test.md) | Ya |
+| Worship | [requirement](domains/worship/requirement.md) | [data](domains/worship/data.md) | [api](domains/worship/api.md) | [ui](domains/worship/ui.md) | [test](domains/worship/test.md) | Ya |
+| Events | [requirement](domains/events/requirement.md) | [data](domains/events/data.md) | [api](domains/events/api.md) | [ui](domains/events/ui.md) | [test](domains/events/test.md) | Ya |
+| Administration | [requirement](domains/administration/requirement.md) | [data](domains/administration/data.md) | [api](domains/administration/api.md) | [ui](domains/administration/ui.md) | [test](domains/administration/test.md) | Ya |
+| Finance | [requirement](domains/finance/requirement.md) | [data](domains/finance/data.md) | [api](domains/finance/api.md) | [ui](domains/finance/ui.md) | [test](domains/finance/test.md) | Ya |
+| Content | [requirement](domains/content/requirement.md) | [data](domains/content/data.md) | [api](domains/content/api.md) | [ui](domains/content/ui.md) | [test](domains/content/test.md) | Ya |
+| Gallery | [requirement](domains/gallery/requirement.md) | [data](domains/gallery/data.md) | [api](domains/gallery/api.md) | [ui](domains/gallery/ui.md) | [test](domains/gallery/test.md) | Ya |
+| Website config | [requirement](domains/website-config/requirement.md) | [data](domains/website-config/data.md) | [api](domains/website-config/api.md) | [ui](domains/website-config/ui.md) | [test](domains/website-config/test.md) | Ya |
+| FAQ | [requirement](domains/faq/requirement.md) | [data](domains/faq/data.md) | [api](domains/faq/api.md) | [ui](domains/faq/ui.md) | [test](domains/faq/test.md) | Ya |
+| Contact | [requirement](domains/contact/requirement.md) | [data](domains/contact/data.md) | [api](domains/contact/api.md) | [ui](domains/contact/ui.md) | [test](domains/contact/test.md) | Ya |
+| Documents | [requirement](domains/documents/requirement.md) | [data](domains/documents/data.md) | [api](domains/documents/api.md) | [ui](domains/documents/ui.md) | [test](domains/documents/test.md) | Ya |
 
 "Siap review" berarti file lengkap menurut Definition of Ready di `01-konvensi.md` §11. Status dokumen tetap Draft sampai direview pemilik proses.
 
@@ -99,6 +123,7 @@ ADR Provisional wajib dikonfirmasi gereja sebelum modul terkait masuk production
 | Status finance | tanpa `POSTED` | `DRAFT`, `SUBMITTED`, `VERIFIED`, `APPROVED`, `POSTED` |
 | Buka ulang periode | hanya bendahara_umum | `super_admin` atas permintaan `bendahara_umum` (ADR-006) |
 | Malware scanning | wajib (DevDoc, Security) | Ditunda, risiko diterima (ADR-012) |
+| Penyimpanan dokumen privat | tidak ditentukan | Bucket privat terpisah + signed URL 5 menit; dokumen publik memakai bucket publik terpisah (`upload-security.md`) |
 | Performance | kualitatif | Angka konkret (ADR-001, `04-nfr.md`) |
 | Retensi backup | tidak ada | 14 hari / 8 minggu / 12 bulan (ADR-013) |
 | Permission matrix | DEC-008 masih Open | Ditutup oleh `permission-matrix.md` |
@@ -108,11 +133,12 @@ ADR Provisional wajib dikonfirmasi gereja sebelum modul terkait masuk production
 | Hal | Dampak | Tindakan |
 | :--- | :--- | :--- |
 | Kompatibilitas Auth.js dengan Next.js 16 | Seluruh domain auth | Spike sebelum implementasi auth (ADR-011) |
-| Penyimpanan dokumen privat | Domain documents, administration | Pilih bucket privat vs Cloudinary private; konfirmasi sebelum wave 5 |
+| Alamat pengirim email kontak | Domain contact | Konfigurasi `EMAIL_FROM`/domain terverifikasi Resend sebelum production |
 | Persetujuan foto anak | Domain members, gallery | Alur persetujuan tercatat belum final; `consent_confirmed` dipakai sementara |
 | Delegasi approval saat ketua majelis tidak aktif | Domain finance | Perlu aturan delegasi yang tercatat; ADR-015 §konsekuensi |
 | Ambang Rp 5.000.000 | Domain finance | Konfirmasi gereja; ADR-015 Provisional |
 | Retensi data | Semua domain | Konfirmasi gereja; ADR-002 Provisional |
+| Retensi pesan kontak | Domain contact | Belum ada auto-purge; penghapusan manual oleh AG |
 
 ## 8. Cara menambah domain baru
 
@@ -128,16 +154,16 @@ ADR Provisional wajib dikonfirmasi gereja sebelum modul terkait masuk production
 
 ## 9. Definition of Done dokumen
 
-| Kriteria | Wave 0 | Wave 1 | Wave 2 | Wave 3 | Wave 4 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Semua FR punya alur dan validasi | — | Ya | Ya | Ya | Ya |
-| Semua tabel dan index didefinisikan | — | Ya | Ya | Ya | Ya |
-| Semua endpoint punya contoh | — | Ya | Ya | Ya | Ya |
-| Semua layar punya state loading/empty/error | — | Ya | Ya | Ya | Ya |
-| Setiap FR punya TC | — | Ya | Ya | Ya | Ya |
-| Permission terdaftar di matriks | Ya | Ya | Ya | Ya | Ya |
-| Tidak ada keputusan terbuka tanpa ADR | Ya | Ya | Ya | Ya | Ya |
-| Review stakeholder | Belum | Belum | Belum | Belum | Belum |
+| Kriteria | Wave 0 | Wave 1 | Wave 2 | Wave 3 | Wave 4 | Wave 5 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Semua FR punya alur dan validasi | — | Ya | Ya | Ya | Ya | Ya |
+| Semua tabel dan index didefinisikan | — | Ya | Ya | Ya | Ya | Ya |
+| Semua endpoint punya contoh | — | Ya | Ya | Ya | Ya | Ya |
+| Semua layar punya state loading/empty/error | — | Ya | Ya | Ya | Ya | Ya |
+| Setiap FR punya TC | — | Ya | Ya | Ya | Ya | Ya |
+| Permission terdaftar di matriks | Ya | Ya | Ya | Ya | Ya | Ya |
+| Tidak ada keputusan terbuka tanpa ADR | Ya | Ya | Ya | Ya | Ya | Ya |
+| Review stakeholder | Belum | Belum | Belum | Belum | Belum | Belum |
 
 ## 10. Traceability ke dokumen lama
 

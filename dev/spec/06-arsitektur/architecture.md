@@ -191,8 +191,9 @@ Pekerjaan yang melebihi batas Vercel harus dipecah menjadi chunk atau dipindah k
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | ya | rate limit |
 | `SENTRY_DSN` | tidak | error tracking opsional |
 | `MONITORING_INGEST_TOKEN` | ya | ingest error internal |
-| `BACKUP_ENCRYPTION_KEY` | ya | enkripsi backup (secret manager, bukan DB) |
-| `BACKUP_ARCHIVE_*` | ya | kredensial arsip sekunder |
+| `BACKUP_ENABLED` | tidak | gate modul backup; default `false` sampai arsip siap |
+| `BACKUP_ENCRYPTION_KEY` | ya jika backup aktif | enkripsi backup (secret manager, bukan DB) |
+| `BACKUP_ARCHIVE_*` | ya jika backup aktif | kredensial arsip sekunder |
 | `EMAIL_FROM` | ya | pengirim email notifikasi/kontak |
 
 Validasi environment memakai Zod saat startup. Aplikasi gagal start dengan pesan jelas bila variabel wajib tidak ada.

@@ -142,6 +142,7 @@ Aturan ADR-015:
 | `notifications.read` | Melihat notifikasi miliknya | semua role CMS |
 | `notifications.send` | Mengirim notifikasi manual | AG |
 | `notifications.template.manage` | Mengelola template notifikasi | AG |
+| `notifications.rules.manage` | Mengelola rule notifikasi | AG |
 | `contact.read` | Melihat pesan kontak | AG, SEKR |
 | `contact.reply` | Membalas pesan kontak | AG, SEKR |
 | `contact.spam` | Menandai pesan sebagai spam | AG, SEKR |
@@ -162,6 +163,7 @@ Aturan ADR-015:
 | `backup.create` | Menjalankan backup manual | — |
 | `backup.download` † | Mengunduh file backup | — |
 | `backup.restore` † | Menjalankan restore | — |
+| `backup.delete` † | Menghapus file backup dengan retention safeguard | — |
 
 Semua permission bertanda "—" hanya dimiliki `SA`.
 
@@ -191,8 +193,6 @@ Permission berikut dicadangkan dan belum diimplementasikan sampai domain terkait
 | `events.registration.manage` | events |
 | `administration.type.manage` | administration |
 | `finance.import` | finance |
-| `reporting.schedule` | reporting |
-| `backup.*` | backup |
 
 ## 13. Traceability
 

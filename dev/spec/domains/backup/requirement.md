@@ -56,7 +56,12 @@ Kedua salinan memakai kunci enkripsi dan checksum sendiri.
 
 **Alur utama:**
 
-1. SA membuka Backup dan memilih \"Backup Database\".\n2. SA mengisi alasan dan mengonfirmasi teks `BACKUP`.\n3. Sistem membuat `backup_records` status `PENDING`.\n4. Worker menjalankan `pg_dump` (logical) atau snapshot provider, mengenkripsi, mengunggah ke dua lokasi.\n5. Worker menghitung checksum, memverifikasi baca, dan mengubah status `COMPLETED` → `VERIFIED`.\n6. SA melihat histori dan dapat mengunduh file terenkripsi.
+1. SA membuka Backup dan memilih \"Backup Database\".
+2. SA mengisi alasan dan mengonfirmasi teks `BACKUP`.
+3. Sistem membuat `backup_records` status `PENDING`.
+4. Worker menjalankan `pg_dump` (logical) atau snapshot provider, mengenkripsi, mengunggah ke dua lokasi.
+5. Worker menghitung checksum, memverifikasi baca, dan mengubah status `COMPLETED` → `VERIFIED`.
+6. SA melihat histori dan dapat mengunduh file terenkripsi.
 
 **Aturan:**
 
@@ -81,7 +86,7 @@ Kedua salinan memakai kunci enkripsi dan checksum sendiri.
 | Upload salinan kedua gagal | `COMPLETED` dengan satu salinan; tidak `VERIFIED`; alert |
 | Checksum mismatch | `FAILED` `BACKUP_CORRUPT` |
 | Enkripsi gagal | `FAILED`; file sementara dihapus |
-| Konfirmasi salah | 422 `RESTORE_CONFIRMATION_INVALID`? gunakan `BACKUP_CONFIRMATION_INVALID` |
+| Konfirmasi salah | 422 `BACKUP_CONFIRMATION_INVALID` |
 | Waktu > 4 jam | `FAILED` timeout |
 
 **Acceptance criteria:** backup manual berjalan; dua salinan; checksum; notifikasi gagal; hanya SA; audit.

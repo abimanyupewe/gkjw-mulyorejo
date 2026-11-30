@@ -46,7 +46,7 @@
 | TC-NOT-040 | FR-NOT-002 | Email sukses | Mock Resend 200 | Worker | `SENT`, provider id | P1 |
 | TC-NOT-041 | FR-NOT-002 | Email gagal | Mock 500 | Worker | `FAILED`, error | P1 |
 | TC-NOT-042 | FR-NOT-002 | Retry 1 | `FAILED` attempt 1 | Worker retry | `PENDING`, attempt 2 | P1 |
-| TC-NOT-043 | FR-NOT-002 | Retry 3 | attempt 3 gagal | Worker | Tidak retry lagi | P1 |
+| TC-NOT-043 | FR-NOT-002 | Retry habis | attempt 4 gagal | Worker | Tidak retry lagi | P1 |
 | TC-NOT-044 | FR-NOT-002 | Tanpa email | User email null | Dispatch | `SKIPPED NO_EMAIL` | P2 |
 | TC-NOT-045 | FR-NOT-002 | Resend down | Mock timeout | Worker | In-app tetap ada | P1 |
 | TC-NOT-046 | FR-NOT-002 | Bounce webhook | Webhook bounce | Proses | `FAILED` + code | P2 |

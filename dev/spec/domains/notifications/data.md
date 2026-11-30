@@ -204,7 +204,7 @@ Aturan: rule mandatory di-seed; update/delete ditolak trigger atau service. Rule
 | `provider_message_id` | text | yes | null | Resend id |
 | `error_code` | text | yes | null | stabil |
 | `error_message` | text | yes | null | maks 500 |
-| `attempts` | smallint | no | 0 | 0–3 |
+| `attempts` | smallint | no | 0 | 0–4; 1 percobaan awal + 3 retry |
 | `last_attempt_at` | timestamptz | yes | null | |
 | `sent_at` | timestamptz | yes | null | |
 | `created_at` | timestamptz | no | `now()` | |
@@ -214,7 +214,7 @@ Constraint:
 - `UNIQUE (notification_id, recipient_id, channel)`.
 - `CHECK (channel IN ('IN_APP','EMAIL'))`.
 - `CHECK (status IN ('PENDING','SENT','FAILED','SKIPPED'))`.
-- `CHECK (attempts BETWEEN 0 AND 3)`.
+- `CHECK (attempts BETWEEN 0 AND 4)`.
 - `CHECK (status <> 'SENT' OR sent_at IS NOT NULL)`.
 - `CHECK (status <> 'FAILED' OR error_code IS NOT NULL)`.
 - `CHECK (provider_message_id IS NULL OR char_length(provider_message_id) <= 200)`.
@@ -224,7 +224,7 @@ Index: `(status, created_at)` untuk worker, `(notification_id)`, `(recipient_id)
 Aturan:
 
 - In-app: log dibuat `SENT` saat recipient tersimpan; `attempts = 1`.
-- Email: `PENDING` → `SENT`/`FAILED`; retry menaikkan `attempts`, maks 3.
+- Email: `PENDING` → `SENT`/`FAILED`; retry menaikkan `attempts`, maks 4 (1 awal + 3 retry).
 - `SKIPPED` untuk tanpa email, template nonaktif, atau preferensi off.
 - `error_message` tidak boleh memuat alamat email lengkap, token, atau isi pesan.
 - Retensi 12 bulan; job menghapus baris lama.

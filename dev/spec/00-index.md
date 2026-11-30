@@ -2,7 +2,7 @@
 
 Indeks dan peta status seluruh spesifikasi di `dev/spec/`.
 
-**Versi:** 0.2 · **Status:** Draft · **Terakhir diperbarui:** 2026-11-28
+**Versi:** 0.3 · **Status:** Draft · **Terakhir diperbarui:** 2026-11-30
 
 ## 1. Status keseluruhan
 
@@ -14,7 +14,7 @@ Indeks dan peta status seluruh spesifikasi di `dev/spec/`.
 | Wave 3 | `events`, `administration` | Selesai (Draft) | 10 |
 | Wave 4 | `finance` | Selesai (Draft) | 5 |
 | Wave 5 | `content`, `gallery`, `website-config`, `faq`, `contact`, `documents` | Selesai (Draft) | 30 |
-| Wave 6 | `notifications`, `reporting`, `audit-log`, `monitoring`, `backup` | Belum dimulai | — |
+| Wave 6 | `notifications`, `reporting`, `audit-log`, `monitoring`, `backup` | Selesai (Draft) | 25 |
 
 Dokumen lama di `dev/` dan `dev/doc/` tetap menjadi arsip dan tidak diubah. Bila terjadi perbedaan, dokumen di `dev/spec/` yang berlaku.
 
@@ -51,7 +51,12 @@ dev/spec/
     ├── website-config/
     ├── faq/
     ├── contact/
-    └── documents/
+    ├── documents/
+    ├── notifications/
+    ├── reporting/
+    ├── audit-log/
+    ├── monitoring/
+    └── backup/
 ```
 
 ## 3. Urutan baca
@@ -85,6 +90,11 @@ Untuk implementasi baru:
 | FAQ | [requirement](domains/faq/requirement.md) | [data](domains/faq/data.md) | [api](domains/faq/api.md) | [ui](domains/faq/ui.md) | [test](domains/faq/test.md) | Ya |
 | Contact | [requirement](domains/contact/requirement.md) | [data](domains/contact/data.md) | [api](domains/contact/api.md) | [ui](domains/contact/ui.md) | [test](domains/contact/test.md) | Ya |
 | Documents | [requirement](domains/documents/requirement.md) | [data](domains/documents/data.md) | [api](domains/documents/api.md) | [ui](domains/documents/ui.md) | [test](domains/documents/test.md) | Ya |
+| Notifications | [requirement](domains/notifications/requirement.md) | [data](domains/notifications/data.md) | [api](domains/notifications/api.md) | [ui](domains/notifications/ui.md) | [test](domains/notifications/test.md) | Ya |
+| Reporting | [requirement](domains/reporting/requirement.md) | [data](domains/reporting/data.md) | [api](domains/reporting/api.md) | [ui](domains/reporting/ui.md) | [test](domains/reporting/test.md) | Ya |
+| Audit log | [requirement](domains/audit-log/requirement.md) | [data](domains/audit-log/data.md) | [api](domains/audit-log/api.md) | [ui](domains/audit-log/ui.md) | [test](domains/audit-log/test.md) | Ya |
+| Monitoring | [requirement](domains/monitoring/requirement.md) | [data](domains/monitoring/data.md) | [api](domains/monitoring/api.md) | [ui](domains/monitoring/ui.md) | [test](domains/monitoring/test.md) | Ya |
+| Backup | [requirement](domains/backup/requirement.md) | [data](domains/backup/data.md) | [api](domains/backup/api.md) | [ui](domains/backup/ui.md) | [test](domains/backup/test.md) | Ya |
 
 "Siap review" berarti file lengkap menurut Definition of Ready di `01-konvensi.md` §11. Status dokumen tetap Draft sampai direview pemilik proses.
 
@@ -139,6 +149,7 @@ ADR Provisional wajib dikonfirmasi gereja sebelum modul terkait masuk production
 | Ambang Rp 5.000.000 | Domain finance | Konfirmasi gereja; ADR-015 Provisional |
 | Retensi data | Semua domain | Konfirmasi gereja; ADR-002 Provisional |
 | Retensi pesan kontak | Domain contact | Belum ada auto-purge; penghapusan manual oleh AG |
+| Escrow dan rotasi kunci backup | Domain backup | Prosedur runbook dan uji restore wajib disiapkan sebelum production |
 
 ## 8. Cara menambah domain baru
 
@@ -154,16 +165,16 @@ ADR Provisional wajib dikonfirmasi gereja sebelum modul terkait masuk production
 
 ## 9. Definition of Done dokumen
 
-| Kriteria | Wave 0 | Wave 1 | Wave 2 | Wave 3 | Wave 4 | Wave 5 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Semua FR punya alur dan validasi | — | Ya | Ya | Ya | Ya | Ya |
-| Semua tabel dan index didefinisikan | — | Ya | Ya | Ya | Ya | Ya |
-| Semua endpoint punya contoh | — | Ya | Ya | Ya | Ya | Ya |
-| Semua layar punya state loading/empty/error | — | Ya | Ya | Ya | Ya | Ya |
-| Setiap FR punya TC | — | Ya | Ya | Ya | Ya | Ya |
-| Permission terdaftar di matriks | Ya | Ya | Ya | Ya | Ya | Ya |
-| Tidak ada keputusan terbuka tanpa ADR | Ya | Ya | Ya | Ya | Ya | Ya |
-| Review stakeholder | Belum | Belum | Belum | Belum | Belum | Belum |
+| Kriteria | Wave 0 | Wave 1 | Wave 2 | Wave 3 | Wave 4 | Wave 5 | Wave 6 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Semua FR punya alur dan validasi | — | Ya | Ya | Ya | Ya | Ya | Ya |
+| Semua tabel dan index didefinisikan | — | Ya | Ya | Ya | Ya | Ya | Ya |
+| Semua endpoint punya contoh | — | Ya | Ya | Ya | Ya | Ya | Ya |
+| Semua layar punya state loading/empty/error | — | Ya | Ya | Ya | Ya | Ya | Ya |
+| Setiap FR punya TC | — | Ya | Ya | Ya | Ya | Ya | Ya |
+| Permission terdaftar di matriks | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| Tidak ada keputusan terbuka tanpa ADR | Ya | Ya | Ya | Ya | Ya | Ya | Ya |
+| Review stakeholder | Belum | Belum | Belum | Belum | Belum | Belum | Belum |
 
 ## 10. Traceability ke dokumen lama
 

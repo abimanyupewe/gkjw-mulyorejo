@@ -133,7 +133,7 @@ Anggota (tanpa NIK):
 
 ```sql
 SELECT m.member_number, m.full_name, mc.name AS category, m.status,
-       m.birth_date, m.joined_at, f.name AS family_name
+       m.birth_date, m.created_at::date AS joined_at, f.name AS family_name
 FROM members m
 LEFT JOIN member_categories mc ON mc.id = m.category_id
 LEFT JOIN family_members fm ON fm.member_id = m.id AND fm.left_at IS NULL
@@ -150,9 +150,9 @@ Keuangan (posted only):
 SELECT t.transaction_date, t.transaction_number, a.name AS account,
        c.name AS category, t.description, jl.debit, jl.credit
 FROM financial_transactions t
-JOIN journals j ON j.transaction_id = t.id
+JOIN journals j ON j.source_type = 'TRANSACTION' AND j.source_id = t.id
 JOIN journal_lines jl ON jl.journal_id = j.id
-JOIN chart_of_accounts a ON a.id = jl.account_id
+JOIN chart_of_accounts a ON a.id = jl.coa_account_id
 LEFT JOIN transaction_categories c ON c.id = t.category_id
 WHERE t.status = 'POSTED'
   AND t.transaction_date BETWEEN $1 AND $2

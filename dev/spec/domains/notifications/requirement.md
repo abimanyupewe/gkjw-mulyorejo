@@ -135,7 +135,7 @@ Rule menentukan event type, kanal, tipe penerima, role, pengguna spesifik, dan k
 3. Respons Resend `200` → `SENT` + `provider_message_id`.
 4. Respons gagal → `FAILED` + `error_code`/`error_message`.
 5. Worker retry maksimal 3 kali dengan backoff 1, 5, 30 menit.
-6. Setelah 3 gagal, status tetap `FAILED`; tidak ada retry otomatis berikutnya.
+6. Setelah percobaan ke-4 gagal (3 retry), status tetap `FAILED`; tidak ada retry otomatis berikutnya.
 
 **Aturan:**
 
@@ -146,7 +146,7 @@ Rule menentukan event type, kanal, tipe penerima, role, pengguna spesifik, dan k
 | Subject | 3–150 karakter setelah render |
 | Body | teks + HTML sederhana; semua variabel di-escape |
 | Attachment | Tidak ada |
-| Retry | Maks 3; backoff 1, 5, 30 menit |
+| Retry | Maks 3 retry setelah percobaan awal; backoff 1, 5, 30 menit |
 | Idempotensi | Satu delivery log per notifikasi/penerima/kanal |
 | Status | `PENDING`, `SENT`, `FAILED`, `SKIPPED` |
 
@@ -159,7 +159,7 @@ Rule menentukan event type, kanal, tipe penerima, role, pengguna spesifik, dan k
 | Penerima tanpa email | `SKIPPED` dengan alasan `NO_EMAIL` |
 | Template tidak aktif | `SKIPPED`; fallback template default |
 | Notifikasi wajib | Tetap dikirim walau preferensi email false |
-| Retry ke-4 | Tidak dijadwalkan; UI menampilkan gagal permanen |
+| Retry ke-4 (percobaan ke-5) | Tidak dijadwalkan; UI menampilkan gagal permanen |
 
 **Audit:** `NOTIFICATION_EMAIL_FAILED`, `NOTIFICATION_EMAIL_RETRIED`.
 
@@ -168,7 +168,7 @@ Rule menentukan event type, kanal, tipe penerima, role, pengguna spesifik, dan k
 - Given Resend sukses, Then `SENT` dan provider id tersimpan.
 - Given Resend gagal, Then `FAILED` dan error tersimpan.
 - Given gagal 1x, Then retry terjadwal.
-- Given gagal 3x, Then tidak ada retry berikutnya.
+- Given gagal 4x, Then tidak ada retry berikutnya.
 - Given user tanpa email, Then `SKIPPED`.
 
 ---

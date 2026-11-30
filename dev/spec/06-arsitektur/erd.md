@@ -181,14 +181,14 @@ Daftar entitas per domain. Relasi detail menyusul saat domain ditulis.
 | content | `content_categories`, `content_tags`, `content`, `content_tag_assignments`, `content_media`, `content_revisions` | content → event opsional; media/revisi → content |
 | gallery | `gallery_images` | — |
 | website-config | `navigation_items`, `announcement_bars`, `seasonal_themes`, `website_settings` | — |
-| notifications | `notifications`, `notification_recipients`, `notification_templates`, `notification_rules`, `notification_delivery_logs` | recipient → users |
+| notifications | `notifications`, `notification_recipients`, `notification_templates`, `notification_template_revisions`, `notification_rules`, `notification_delivery_logs`, `notification_preferences` | recipient → users; template revision → template; delivery → notification/recipient |
 | documents | `documents`, `document_versions`, `document_number_rules` | dokumen → administration opsional |
 | faq | `faq_categories`, `faqs`, `faq_revisions` | revisi → faq |
 | contact | `contact_messages`, `contact_replies` | reply → messages, users |
-| reporting | `scheduled_reports` | → users |
-| audit-log | `audit_logs` | actor → users (tanpa FK agar tetap ada bila user dihapus) |
+| reporting | `scheduled_reports`, `report_runs` | → users; run → schedule opsional |
+| audit-log | `audit_logs`, `audit_log_changes`, `audit_log_accesses` | perubahan → audit; tanpa FK actor agar tetap ada bila user dihapus |
 | monitoring | `system_error_logs` | — |
-| backup | `backup_records` | → users |
+| backup | `backup_records`, `restore_records`, `maintenance_windows` | restore → backup; restore → maintenance; → users |
 
 ## 5. Foreign key lintas domain yang disetujui
 
@@ -203,8 +203,15 @@ Daftar entitas per domain. Relasi detail menyusul saat domain ditulis.
 | `notifications.created_by` | `users.id` | Pengirim notifikasi |
 | `content.event_id` | `events.id` (nullable) | Konten terkait event |
 | `documents.administration_id` | `administrations.id` | Dokumen administrasi |
+| `notification_recipients.user_id` | `users.id` | Penerima notifikasi |
+| `notification_preferences.user_id` | `users.id` | Preferensi notifikasi |
+| `scheduled_reports.created_by` | `users.id` | Pembuat jadwal laporan |
+| `report_runs.requested_by` | `users.id` | Pemohon laporan |
+| `restore_records.backup_id` | `backup_records.id` | Backup yang dipulihkan |
+| `restore_records.requested_by`, `approved_by` | `users.id` | Dua approver restore |
+| `restore_records.maintenance_window_id` | `maintenance_windows.id` | Maintenance untuk restore |
 
-Larangan: tidak ada FK dari `audit_logs` dan `system_error_logs` ke `users`, agar catatan historis tetap valid setelah akun dinonaktifkan. Simpan `actor_id` dan `actor_label` sebagai nilai.
+Larangan: tidak ada FK dari `audit_logs` dan `system_error_logs` ke `users`, agar catatan historis tetap valid setelah akun dinonaktifkan. Simpan `actor_user_id` dan `actor_label` sebagai nilai. `audit_logs` dipartisi bulanan dan PK-nya `(id, created_at)`; `audit_log_changes` memakai FK komposit ke `(id, created_at)`.
 
 ## 6. Index minimum
 
@@ -215,8 +222,16 @@ Larangan: tidak ada FK dari `audit_logs` dan `system_error_logs` ke `users`, aga
 | `family_members` | `(member_id) WHERE left_at IS NULL`, `(family_id)` |
 | `login_histories` | `(user_id, created_at DESC)`, `(ip, created_at DESC)` |
 | `sessions` | `(user_id)`, `(expires_at)` |
-| `audit_logs` | `(created_at DESC)`, `(actor_id, created_at DESC)`, `(entity_type, entity_id)` |
-| `notifications` | `(created_at DESC)` + index per recipient |
+| `audit_logs` | `(created_at DESC)`, `(actor_user_id, created_at DESC)`, `(entity_type, entity_id, created_at DESC)`, `(action, created_at DESC)` |
+| `audit_log_changes` | `(audit_log_id)`, `(field_name)` |
+| `audit_log_accesses` | `(created_at DESC)`, `(actor_user_id, created_at DESC)` |
+| `notifications` | `(created_at DESC)`, `(event_type, created_at DESC)`, unique `dedupe_key` |
+| `notification_recipients` | `(user_id, created_at DESC)`, `(user_id) WHERE read_at IS NULL` |
+| `notification_delivery_logs` | `(status, created_at)`, `(notification_id, channel)` |
+| `report_runs` | `(created_at DESC)`, `(status, created_at)`, `(schedule_id, created_at DESC)` |
+| `backup_records` | `(status, created_at DESC)`, `(retention_class, verified_at DESC)`, `(expires_at)` |
+| `restore_records` | `(status, created_at DESC)`, `(backup_id, created_at DESC)` |
+| `maintenance_windows` | unique partial `(is_active) WHERE is_active = true` |
 | `financial_transactions` | `(account_id, transaction_date DESC)`, `(status)` |
 | `content` | `(status, published_at DESC)`, `(type, status)`, `(category_id)`, `(event_id) WHERE event_id IS NOT NULL` |
 | `gallery_images` | `(is_published, documentation_date DESC) WHERE deleted_at IS NULL`, `(slug)`, `lower(title)` |

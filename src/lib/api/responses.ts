@@ -13,8 +13,16 @@ type SuccessBody<T> = {
   meta?: Record<string, unknown>;
 };
 
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
+
 export function getRequestId(request: Request): string {
-  return request.headers.get("x-request-id") ?? `req_${globalThis.crypto.randomUUID()}`;
+  const incoming = request.headers.get("x-request-id");
+
+  if (incoming && REQUEST_ID_PATTERN.test(incoming)) {
+    return incoming;
+  }
+
+  return `req_${globalThis.crypto.randomUUID()}`;
 }
 
 export function successResponse<T>(data: T, options: SuccessOptions = {}): NextResponse {
@@ -27,6 +35,7 @@ export function successResponse<T>(data: T, options: SuccessOptions = {}): NextR
 
   const headers = new Headers(options.headers);
   headers.set("x-request-id", requestId);
+  headers.set("cache-control", "no-store");
 
   return NextResponse.json(body, {
     status: options.status ?? 200,
@@ -34,7 +43,21 @@ export function successResponse<T>(data: T, options: SuccessOptions = {}): NextR
   });
 }
 
-export function errorResponse(error: ApiError, requestId: string): NextResponse {
+export function noContentResponse(requestId: string): NextResponse {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      "x-request-id": requestId,
+      "cache-control": "no-store",
+    },
+  });
+}
+
+export function errorResponse(
+  error: ApiError,
+  requestId: string,
+  options: { headers?: HeadersInit } = {},
+): NextResponse {
   const body = {
     error: {
       code: error.code,
@@ -44,11 +67,19 @@ export function errorResponse(error: ApiError, requestId: string): NextResponse 
     },
   };
 
+  const headers = new Headers(error.headers);
+  const extraHeaders = new Headers(options.headers);
+
+  for (const [name, value] of extraHeaders.entries()) {
+    headers.set(name, value);
+  }
+
+  headers.set("x-request-id", requestId);
+  headers.set("cache-control", "no-store");
+
   return NextResponse.json(body, {
     status: error.status,
-    headers: {
-      "x-request-id": requestId,
-    },
+    headers,
   });
 }
 

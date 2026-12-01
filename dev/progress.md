@@ -22,6 +22,7 @@ Format: entri terbaru di atas.
 - Catatan: `npm audit` masih melaporkan 3 high dari dependensi CLI Prisma (`effect`); belum diubah karena `audit fix --force` menurunkan Prisma ke 6.x.
 - Batas slice ini: autentikasi/Auth.js, manajemen akun, permission check runtime, audit log, dan notifikasi belum diimplementasikan. Itu masuk slice `feature/backend-auth-access`.
 - Backup tetap nonaktif (`BACKUP_ENABLED=false`); tidak ada route/job backup.
+- Pekerjaan slice ini sudah di-commit pada branch `feature/backend-foundation`; working tree bersih.
 
 ## 2026-12-01 — Status cek dan data seed
 

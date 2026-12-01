@@ -1,8 +1,49 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-foundation` (dari `development`).
+Branch aktif: `feature/backend-auth-access` (dari `development` yang sudah menerima merge foundation).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-01 — Auth & access selesai (slice)
+
+- Unit test baru: `username-base`, password Argon2id, schema auth, dan masking IP. Total `npm test` = 6 file, 18 test, semuanya lolos.
+- Smoke test API end-to-end dengan akun sementara `admin_gereja`:
+  - login 200, cookie session + CSRF terpasang;
+  - `GET /auth/me` 200 dan role/permission terbaca;
+  - `GET /users` dengan session 200, tanpa session 401;
+  - logout dengan CSRF 204, lalu `/auth/me` kembali 401.
+- Perbaikan hasil review:
+  - respons login/aktivasi tidak lagi memuat `csrfToken`; token CSRF dibaca dari cookie non-HttpOnly;
+  - pengecekan status `PENDING_ACTIVATION`/`INACTIVE` hanya mengembalikan 403 setelah password terverifikasi;
+  - respons `POST /users` memakai objek role (`id`, `code`, `name`) sesuai spesifikasi;
+  - cookie session memakai `Max-Age=8 jam`; idle timeout 30 menit tetap ditegakkan server;
+  - rate limit ditambahkan untuk aktivasi (10/jam/IP) dan ganti password (20/jam/user), selain login, forgot/reset password;
+  - `Cache-Control: no-store`, validasi IP header, timeout Upstash/Resend, dan sanitasi `x-request-id`.
+- Verifikasi akhir: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` semuanya lolos.
+- Catatan: `AGENTS.md` berubah otomatis karena `next dev` menulis blok `agentFeedback`; tidak diedit manual.
+- Batas slice / belum dikerjakan:
+  - audit log domain dan event `LOGIN_HISTORY_VIEWED` belum ada;
+  - rate limit belum diterapkan seragam ke semua endpoint users/roles/sessions;
+  - Auth.js belum dipakai; perlu ADR bila keputusan session store sendiri dipertahankan;
+  - Playwright smoke test belum dijalankan.
+- Belum di-commit dan belum di-push; menunggu konfirmasi.
+
+## 2026-12-01 — Auth & access: core dan route API
+
+- Modul `src/modules/auth`: password Argon2id, session cookie + SHA-256, token aktivasi/reset, CSRF, rate limit Upstash, validasi Zod, service login/logout/aktivasi/reset/ganti password.
+- Modul `src/modules/access`: daftar/buat/ubah akun, aktivasi/nonaktivasi, kirim ulang undangan, riwayat login, assign role, CRUD role kustom, daftar permission.
+- Endpoint `/api/v1/auth/*`, `/api/v1/users/*`, `/api/v1/roles/*`, `/api/v1/permissions` dibuat.
+- `ApiError` diperluas untuk kode domain auth/access dan header rate limit.
+- `npm run typecheck` lolos; `npm run lint` lolos tanpa error (satu warning unused sudah diperbaiki); `npm run build` lolos dan seluruh route terdeteksi.
+- Belum diuji end-to-end dengan akun nyata dan belum ada unit test baru untuk auth/access.
+- Belum di-commit.
+
+## 2026-12-01 — Auth & access dimulai
+
+- Branch `feature/backend-auth-access` dibuat dari `development` yang sudah menerima merge foundation (`1958d4d`).
+- Cakupan slice: login/logout, session, aktivasi, reset/ganti password, manajemen akun, role/permission, rate limit, CSRF, dan permission check runtime.
+- Catatan keputusan: Auth.js v5 Credentials + session database tidak didukung langsung oleh adapter bawaan. Implementasi memakai session store sendiri dengan cookie token acak, hash SHA-256 di database, dan Argon2id; ini mengikuti kontrak `auth/data.md`. Perlu ADR sebelum production bila tetap tidak memakai Auth.js.
+- Belum ada perubahan yang di-commit; semua pekerjaan dicatat di file ini.
 
 ## 2026-12-01 — Backend foundation selesai (slice awal)
 

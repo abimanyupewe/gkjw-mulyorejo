@@ -1,0 +1,119 @@
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../../src/generated/prisma/client";
+import { env } from "../../src/lib/env";
+import { permissionSeedData, roleSeedData } from "./data";
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+});
+
+function splitPermissionCode(code: string): { module: string; action: string } {
+  const separator = code.indexOf(".");
+
+  if (separator <= 0) {
+    throw new Error(`Kode permission tidak valid: ${code}`);
+  }
+
+  return {
+    module: code.slice(0, separator),
+    action: code.slice(separator + 1),
+  };
+}
+
+async function main(): Promise<void> {
+  const roleByCode = new Map<string, { id: string }>();
+  const permissionByCode = new Map<string, { id: string }>();
+
+  await prisma.$transaction(async (tx) => {
+    for (const role of roleSeedData) {
+      const saved = await tx.role.upsert({
+        where: { code: role.code },
+        create: {
+          code: role.code,
+          name: role.name,
+          description: role.description,
+          isSystem: role.isSystem,
+        },
+        update: {
+          name: role.name,
+          description: role.description,
+          isSystem: role.isSystem,
+        },
+      });
+
+      roleByCode.set(saved.code, saved);
+    }
+
+    for (const permission of permissionSeedData) {
+      const { module, action } = splitPermissionCode(permission.code);
+      const saved = await tx.permission.upsert({
+        where: { code: permission.code },
+        create: {
+          code: permission.code,
+          module,
+          action,
+          description: permission.description,
+        },
+        update: {
+          module,
+          action,
+          description: permission.description,
+        },
+      });
+
+      permissionByCode.set(saved.code, saved);
+    }
+
+    await tx.rolePermission.deleteMany({
+      where: {
+        role: {
+          code: {
+            in: roleSeedData.map((role) => role.code),
+          },
+        },
+      },
+    });
+
+    const rolePermissions = permissionSeedData.flatMap((permission) => {
+      const savedPermission = permissionByCode.get(permission.code);
+
+      if (!savedPermission) {
+        throw new Error(`Permission tidak ditemukan setelah upsert: ${permission.code}`);
+      }
+
+      return permission.roles.map((roleCode) => {
+        const savedRole = roleByCode.get(roleCode);
+
+        if (!savedRole) {
+          throw new Error(`Role tidak ditemukan setelah upsert: ${roleCode}`);
+        }
+
+        return {
+          roleId: savedRole.id,
+          permissionId: savedPermission.id,
+        };
+      });
+    });
+
+    if (rolePermissions.length > 0) {
+      await tx.rolePermission.createMany({
+        data: rolePermissions,
+        skipDuplicates: true,
+      });
+    }
+  });
+
+  console.log(
+    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission.`,
+  );
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error("Seed gagal", error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

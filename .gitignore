@@ -12,6 +12,12 @@
 
 # testing
 /coverage
+/test-results/
+/playwright-report/
+/blob-report/
+
+# prisma generated client
+/src/generated/
 
 # next.js
 /.next/

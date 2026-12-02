@@ -23,7 +23,7 @@ export const POST = withApi(async (request, requestId) => {
 
   const session = await requireSession();
   const input = await parseJson(request, userCreateSchema);
-  const user = await createUser(session, input);
+  const user = await createUser(session, input, requestId);
 
   return successResponse(user, { status: 201, requestId });
 });

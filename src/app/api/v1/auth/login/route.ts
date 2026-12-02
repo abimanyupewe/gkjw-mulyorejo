@@ -10,7 +10,7 @@ export const POST = withApi(async (request, requestId) => {
   assertTrustedOrigin(request);
 
   const input = await parseJson(request, loginSchema);
-  const result = await login(input, request);
+  const result = await login(input, request, requestId);
   await setCsrfCookie();
   await setSessionCookie(result.token);
 

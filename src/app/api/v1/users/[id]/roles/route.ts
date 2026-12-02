@@ -17,7 +17,7 @@ export const PUT = withApiContext<Context>(async (request, context, requestId) =
   const session = await requireSession();
   const { id } = await context.params;
   const input = await parseJson(request, assignRolesSchema);
-  const result = await assignRoles(session, id, input);
+  const result = await assignRoles(session, id, input, requestId);
 
   return successResponse(result, { requestId });
 });

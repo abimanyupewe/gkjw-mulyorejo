@@ -9,7 +9,7 @@ export const POST = withApi(async (request, requestId) => {
   assertTrustedOrigin(request);
 
   const input = await parseJson(request, forgotPasswordSchema);
-  const result = await requestPasswordReset(input);
+  const result = await requestPasswordReset(input, request, requestId);
 
   return successResponse(result, { requestId });
 });

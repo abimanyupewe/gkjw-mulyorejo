@@ -12,7 +12,7 @@ export const POST = withApi(async (request, requestId) => {
 
   const session = await requireSession();
   const input = await parseJson(request, changePasswordSchema);
-  const result = await changePassword(session, input);
+  const result = await changePassword(session, input, request, requestId);
 
   return successResponse(result, { requestId });
 });

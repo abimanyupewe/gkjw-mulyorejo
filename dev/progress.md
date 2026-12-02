@@ -1,8 +1,45 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-auth-access` (dari `development` yang sudah menerima merge foundation).
+Branch aktif: `feature/backend-audit-log` (dari `development` yang sudah menerima merge auth/access).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-02 — Audit log selesai (slice)
+
+- Schema audit ditambahkan ke `prisma/schema.prisma`: `AuditLog`, `AuditLogChange`, `AuditLogAccess`; id memakai default database `gen_random_uuid()`.
+- Migration manual `20261202000000_add_audit_log` dibuat dan diterapkan ke Neon:
+  - `audit_logs` dipartisi bulanan (`audit_logs_YYYY_MM`) + partisi default;
+  - fungsi `ensure_audit_log_partitions(months_ahead)` membuat bulan berjalan + 2 bulan ke depan;
+  - index per partisi, FK komposit `audit_log_changes`, constraint append-only;
+  - trigger `reject_audit_mutation()` pada ketiga tabel.
+- Modul `src/modules/audit-log` dibuat:
+  - allowlist action, tipe input, sanitizer metadata/perubahan, hash filter;
+  - `recordAudit`, `recordAuditBestEffort`, `listAuditLogs`, `getAuditLog`, `listAuditAccesses`, `exportAuditLogs`;
+  - export CSV/XLSX memakai `exceljs`, maksimal 10.000 baris, formula injection dicegah, akses + event export ditulis setelah file berhasil dibuat.
+- Route read-only dibuat: `GET /api/v1/audit-logs`, `/audit-logs/[id]`, `/audit-logs/accesses`, `/audit-logs/export`; method lain mengembalikan 405 `METHOD_NOT_ALLOWED`.
+- Integrasi event:
+  - auth: login sukses/gagal, logout, permintaan reset, reset selesai, ganti password;
+  - access: undangan akun, perubahan role, perubahan permission, pembuatan/penghapusan role.
+- Unit test audit ditambahkan untuk allowlist action dan sanitasi (sensitive value, nilai panjang, metadata allowlist, hash filter, masking identifier).
+- Verifikasi:
+  - `npm test` lolos: 8 file, 26 test;
+  - `npm run lint`, `npm run typecheck`, `npm run build` lolos;
+  - smoke test DB: insert masuk partisi `audit_logs_2026_12`, perubahan tersimpan, trigger menolak UPDATE/DELETE;
+  - smoke test API: daftar/detail/akses 200, 403 tanpa permission, 405 untuk POST, 422 rentang > 1 tahun, 422 format export salah, CSV/XLSX valid, akses `VIEW`/`EXPORT` dan `AUDIT_LOG_EXPORTED` tercatat;
+  - data smoke dibersihkan dari database setelah pengujian.
+- Dependensi baru: `exceljs@4.4.0`. `npm audit` mencatat 6 advisory (1 critical `cross-spawn` dari toolchain, 3 high `effect`/Prisma, 2 moderate termasuk `uuid` dari `exceljs`); belum di-`--force` karena akan menurunkan versi paket.
+- Batas slice / belum dikerjakan:
+  - outbox/retry queue untuk event non-transaksional belum dibuat (auth masih best-effort + log monitoring);
+  - event domain members/keuangan/konten/dokumen/backup belum diintegrasikan karena modulnya belum ada;
+  - `LOGIN_HISTORY_VIEWED` belum ditambahkan;
+  - `SCOPE_CHANGED` belum ada endpoint scope.
+- Belum di-commit dan belum di-push; menunggu konfirmasi.
+
+## 2026-12-01 — Audit log dimulai
+
+- Branch `feature/backend-audit-log` sudah dibuat dari `development` setelah merge auth/access (`c6e1899`).
+- Cakupan: tabel audit append-only + partisi bulanan, service penulisan/validasi/sanitasi, query daftar/detail/akses/export, route `/api/v1/audit-logs`, dan integrasi event auth/access.
+- Belum ada perubahan yang di-commit.
 
 ## 2026-12-01 — Auth & access selesai (slice)
 

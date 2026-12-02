@@ -1,8 +1,53 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-audit-log` (dari `development` yang sudah menerima merge auth/access).
+Branch aktif: `feature/backend-members` (dari `development` yang sudah menerima merge audit log).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-02 — Members selesai (slice core)
+
+- Schema anggota ditambahkan ke `prisma/schema.prisma`: enum `gender`, `member_status`, `contact_type`, `transfer_direction`; model `MemberCategory`, `Member`, `MemberContact`, `MemberStatusHistory`, `ChurchTransfer`, dan `DeathConfirmation` minimum.
+- Migration manual `20261202090000_add_members` dibuat dan diterapkan ke Neon:
+  - sequence global `member_number_seq`;
+  - constraint format nomor anggota, NIK, tanggal, alamat, RT/RW, kode pos;
+  - partial unique index untuk satu kontak utama per tipe;
+  - trigger append-only untuk riwayat status, transfer, dan konfirmasi kematian;
+  - trigger integritas status `DECEASED`/`TRANSFERRED`;
+  - kategori awal `BAPTIS`, `SIDI`, `BELUM_SIDI`.
+- Seed diperbarui: `memberCategorySeedData` di `prisma/seed/data.ts` dan upsert kategori di `prisma/seed/index.ts`. Seed dijalankan ulang: 12 role, 94 permission, 3 kategori.
+- Modul `src/modules/members` dibuat:
+  - normalisasi nama/telepon, masking NIK, perhitungan usia, format tanggal;
+  - validasi Zod untuk create/update/duplicate-check/status/transfer/kategori/list/export;
+  - service daftar, detail, create, update, duplicate detection, perubahan status, transfer, riwayat status, reveal NIK, kategori, dan export CSV/XLSX;
+  - serializer daftar/detail/kategori/riwayat/transfer.
+- Modul `src/modules/administration/death-confirmations.ts` dibuat sebagai batas domain minimum untuk membuat `death_confirmations` dalam transaksi perubahan status `DECEASED`.
+- Route API dibuat:
+  - `GET/POST /api/v1/members`;
+  - `GET/PATCH /api/v1/members/[id]`;
+  - `POST /api/v1/members/duplicate-check`;
+  - `POST /api/v1/members/[id]/status`;
+  - `GET /api/v1/members/[id]/status-history`;
+  - `GET/POST /api/v1/members/[id]/transfers`;
+  - `POST /api/v1/members/[id]/nik/reveal`;
+  - `GET /api/v1/members/export`;
+  - `GET/POST /api/v1/members/categories`;
+  - `PATCH /api/v1/members/categories/[id]`.
+- Audit diperluas: action anggota/kategori/transfer/kematian dan metadata aman (`nikPresent`, `nikIncluded`, `duplicateAcknowledged`, `direction`, `churchName`). NIK tetap tidak pernah masuk metadata; perubahan NIK disimpan sebagai field sensitif ter-hash.
+- Rate limit diterapkan: 300/menit untuk baca, 60/menit untuk mutasi, 10/jam untuk export.
+- Unit test baru untuk normalisasi anggota dan schema anggota. `npm test` lolos: 10 file, 36 test.
+- Verifikasi:
+  - `npm run lint`, `npm run typecheck`, `npm run build` lolos; seluruh route anggota terdeteksi;
+  - smoke test API dengan akun sementara `admin_gereja`: create `MBR-000001`, list/detail dengan NIK tersamar, duplicate-check `MEDIUM`, create duplikat 409, konfirmasi tanpa alasan 422, NIK duplikat 409, update stale 409, update valid, status INACTIVE/ACTIVE, transfer OUT/IN, riwayat status, reveal NIK, export CSV/XLSX (dengan/tanpa NIK), kategori create/update, dan kode kategori immutable;
+  - smoke test status `DECEASED` berhasil membuat `death_confirmations`, mengubah status, dan mencatat riwayat; perubahan berikutnya ditolak `MBR_STATUS_TERMINAL`;
+  - smoke test trigger DB: update riwayat, transfer, dan konfirmasi kematian ditolak; status `TRANSFERRED` tanpa catatan transfer ditolak;
+  - data smoke, akun sementara, audit smoke, dan kategori uji sudah dibersihkan; sequence anggota direset ke 1 untuk database pengembangan.
+- Batas slice / belum dikerjakan:
+  - endpoint foto (`POST/DELETE /members/:id/photo`) dan integrasi Cloudinary belum ada;
+  - export PDF belum didukung (hanya CSV/XLSX); response export berupa file langsung, belum signed URL 15 menit;
+  - integrasi domain `families` belum ada: `family`/`familyAddress` selalu `null`, filter `hasFamily=true` mengembalikan kosong, penutupan keluarga saat pindah/meninggal belum dilakukan;
+  - notifikasi kematian dan modul `administration` lengkap belum ada;
+  - `death_confirmations` sudah dibuat minimum, tetapi koreksi/administrasi terkait belum diimplementasikan.
+- Belum di-commit dan belum di-push; menunggu konfirmasi.
 
 ## 2026-12-02 — Audit log selesai (slice)
 
@@ -33,7 +78,7 @@ Format: entri terbaru di atas.
   - event domain members/keuangan/konten/dokumen/backup belum diintegrasikan karena modulnya belum ada;
   - `LOGIN_HISTORY_VIEWED` belum ditambahkan;
   - `SCOPE_CHANGED` belum ada endpoint scope.
-- Belum di-commit dan belum di-push; menunggu konfirmasi.
+- Sudah di-commit, di-push, dan merged ke `development` melalui PR #3 (`516b35e`).
 
 ## 2026-12-01 — Audit log dimulai
 

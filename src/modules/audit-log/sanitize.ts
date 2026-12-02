@@ -13,6 +13,12 @@ const METADATA_KEYS = new Set([
   "fingerprint",
   "backupId",
   "restoreId",
+  "nikPresent",
+  "nikIncluded",
+  "duplicateAcknowledged",
+  "candidateCount",
+  "direction",
+  "churchName",
 ]);
 
 const SENSITIVE_FIELD_PATTERN =

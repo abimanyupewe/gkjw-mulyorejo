@@ -76,6 +76,27 @@ export const roleSeedData = [
   },
 ] as const;
 
+export const memberCategorySeedData = [
+  {
+    code: "BAPTIS",
+    name: "Baptis",
+    description: "Anggota yang telah dibaptis.",
+    sortOrder: 10,
+  },
+  {
+    code: "SIDI",
+    name: "Sidi",
+    description: "Anggota yang telah sidi.",
+    sortOrder: 20,
+  },
+  {
+    code: "BELUM_SIDI",
+    name: "Belum Sidi",
+    description: "Anggota yang belum sidi.",
+    sortOrder: 30,
+  },
+] as const;
+
 export const permissionSeedData = [
   {
     code: "users.read",

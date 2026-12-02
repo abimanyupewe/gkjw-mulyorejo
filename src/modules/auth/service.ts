@@ -13,6 +13,8 @@ import {
 import { hashValue } from "@/lib/security/hash";
 import { maskIp } from "@/lib/security/ip";
 import { describeUserAgent } from "@/lib/security/user-agent";
+import { maskIdentifier } from "@/modules/audit-log/sanitize";
+import { recordAuditBestEffort } from "@/modules/audit-log/service";
 import { hashPassword, verifyPassword } from "./password";
 import {
   createSession,
@@ -67,12 +69,41 @@ async function findUserByIdentifier(identifier: string) {
   });
 }
 
+async function auditLoginFailure(input: {
+  userId: string | null;
+  identifier: string;
+  ip: string | null;
+  userAgent: string | null;
+  reason: string;
+  requestId: string;
+}): Promise<void> {
+  await recordAuditBestEffort({
+    requestId: input.requestId,
+    actor: {
+      userId: input.userId,
+      label: maskIdentifier(input.identifier),
+      role: null,
+    },
+    action: "AUTH_LOGIN_FAILURE",
+    module: "auth",
+    outcome: "FAILURE",
+    description: "Login gagal",
+    ip: input.ip,
+    userAgent: input.userAgent,
+    metadata: {
+      reason: input.reason,
+      fingerprint: maskIdentifier(input.identifier),
+    },
+  });
+}
+
 async function recordLoginFailure(input: {
   userId: string | null;
   identifier: string;
   ip: string | null;
   userAgent: string | null;
   reason: string;
+  requestId: string;
 }): Promise<void> {
   const keys = loginRateLimitKeys(input.identifier, input.ip);
 
@@ -91,9 +122,15 @@ async function recordLoginFailure(input: {
       },
     }),
   ]);
+
+  await auditLoginFailure(input);
 }
 
-export async function login(input: LoginInput, request: Request): Promise<LoginResult> {
+export async function login(
+  input: LoginInput,
+  request: Request,
+  requestId: string,
+): Promise<LoginResult> {
   const identifier = input.identifier.trim().toLowerCase();
   const ip = getClientIp(request);
   const userAgent = getUserAgent(request);
@@ -120,6 +157,15 @@ export async function login(input: LoginInput, request: Request): Promise<LoginR
       },
     });
 
+    await auditLoginFailure({
+      userId: user?.id ?? null,
+      identifier,
+      ip,
+      userAgent,
+      reason: "RATE_LIMITED",
+      requestId,
+    });
+
     throw new ApiError(
       429,
       "RATE_LIMITED",
@@ -137,6 +183,7 @@ export async function login(input: LoginInput, request: Request): Promise<LoginR
       ip,
       userAgent,
       reason: "NOT_FOUND",
+      requestId,
     });
 
     throw new ApiError(401, "INVALID_CREDENTIALS", "Username/email atau password salah.");
@@ -151,12 +198,22 @@ export async function login(input: LoginInput, request: Request): Promise<LoginR
       ip,
       userAgent,
       reason: "INVALID_PASSWORD",
+      requestId,
     });
 
     throw new ApiError(401, "INVALID_CREDENTIALS", "Username/email atau password salah.");
   }
 
   if (user.status === "PENDING_ACTIVATION") {
+    await auditLoginFailure({
+      userId: user.id,
+      identifier,
+      ip,
+      userAgent,
+      reason: "NOT_ACTIVATED",
+      requestId,
+    });
+
     throw new ApiError(
       403,
       "ACCOUNT_NOT_ACTIVATED",
@@ -174,6 +231,15 @@ export async function login(input: LoginInput, request: Request): Promise<LoginR
         ip,
         userAgent,
       },
+    });
+
+    await auditLoginFailure({
+      userId: user.id,
+      identifier,
+      ip,
+      userAgent,
+      reason: "INACTIVE",
+      requestId,
     });
 
     throw new ApiError(
@@ -203,6 +269,22 @@ export async function login(input: LoginInput, request: Request): Promise<LoginR
     throw new ApiError(500, "INTERNAL_ERROR", "Session gagal dibuat.");
   }
 
+  await recordAuditBestEffort({
+    requestId,
+    actor: {
+      userId: user.id,
+      label: user.fullName,
+      role: authSession.user.roles.length > 0 ? authSession.user.roles.join(",") : null,
+    },
+    action: "AUTH_LOGIN_SUCCESS",
+    module: "auth",
+    entityType: "user",
+    entityId: user.id,
+    description: "Login berhasil",
+    ip,
+    userAgent,
+  });
+
   return {
     token: session.token,
     expiresAt: session.expiresAt,
@@ -210,8 +292,28 @@ export async function login(input: LoginInput, request: Request): Promise<LoginR
   };
 }
 
-export async function logout(session: AuthSession): Promise<void> {
+export async function logout(
+  session: AuthSession,
+  request: Request,
+  requestId: string,
+): Promise<void> {
   await revokeSession(session.id);
+
+  await recordAuditBestEffort({
+    requestId,
+    actor: {
+      userId: session.user.id,
+      label: session.user.fullName,
+      role: session.user.roles.length > 0 ? session.user.roles.join(",") : null,
+    },
+    action: "AUTH_LOGOUT",
+    module: "auth",
+    entityType: "session",
+    description: "Logout",
+    ip: getClientIp(request),
+    userAgent: getUserAgent(request),
+    metadata: { fingerprint: hashValue(session.id) },
+  });
 }
 
 export async function activateAccount(
@@ -296,6 +398,8 @@ export async function activateAccount(
 
 export async function requestPasswordReset(
   input: ForgotPasswordInput,
+  request: Request,
+  requestId: string,
 ): Promise<{ message: string }> {
   const email = input.email.toLowerCase();
   const key = `reset:${hashValue(email)}`;
@@ -337,12 +441,29 @@ export async function requestPasswordReset(
     }
   }
 
+  await recordAuditBestEffort({
+    requestId,
+    actor: "SYSTEM",
+    action: "AUTH_PASSWORD_RESET_REQUESTED",
+    module: "auth",
+    entityType: "user",
+    entityId: user?.id ?? null,
+    description: "Permintaan reset password",
+    ip: getClientIp(request),
+    userAgent: getUserAgent(request),
+    metadata: { fingerprint: maskIdentifier(email) },
+  });
+
   return {
     message: "Jika email terdaftar, kami telah mengirim tautan reset password.",
   };
 }
 
-export async function resetPassword(input: ResetPasswordInput): Promise<{ message: string }> {
+export async function resetPassword(
+  input: ResetPasswordInput,
+  request: Request,
+  requestId: string,
+): Promise<{ message: string }> {
   const token = await findAccountToken(input.token, "PASSWORD_RESET");
 
   if (token.state === "invalid" || token.state === "expired") {
@@ -389,12 +510,30 @@ export async function resetPassword(input: ResetPasswordInput): Promise<{ messag
     await tx.session.deleteMany({ where: { userId: token.record.userId } });
   });
 
+  await recordAuditBestEffort({
+    requestId,
+    actor: {
+      userId: token.record.user.id,
+      label: token.record.user.fullName,
+      role: null,
+    },
+    action: "AUTH_PASSWORD_RESET_COMPLETED",
+    module: "auth",
+    entityType: "user",
+    entityId: token.record.user.id,
+    description: "Reset password selesai",
+    ip: getClientIp(request),
+    userAgent: getUserAgent(request),
+  });
+
   return { message: "Password berhasil diperbarui. Silakan masuk kembali." };
 }
 
 export async function changePassword(
   session: AuthSession,
   input: ChangePasswordInput,
+  request: Request,
+  requestId: string,
 ): Promise<{ message: string }> {
   const rateLimitKey = `change-password:user:${hashValue(session.user.id)}`;
   const rateLimit = await getRateLimit(rateLimitKey, 20);
@@ -436,6 +575,22 @@ export async function changePassword(
   });
 
   await revokeOtherSessions(user.id, session.id);
+
+  await recordAuditBestEffort({
+    requestId,
+    actor: {
+      userId: session.user.id,
+      label: session.user.fullName,
+      role: session.user.roles.length > 0 ? session.user.roles.join(",") : null,
+    },
+    action: "AUTH_PASSWORD_RESET_COMPLETED",
+    module: "auth",
+    entityType: "user",
+    entityId: session.user.id,
+    description: "Password diubah dari pengaturan akun",
+    ip: getClientIp(request),
+    userAgent: getUserAgent(request),
+  });
 
   return { message: "Password berhasil diperbarui." };
 }

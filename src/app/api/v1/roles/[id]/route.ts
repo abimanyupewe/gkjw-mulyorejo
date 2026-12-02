@@ -17,7 +17,7 @@ export const PATCH = withApiContext<Context>(async (request, context, requestId)
   const session = await requireSession();
   const { id } = await context.params;
   const input = await parseJson(request, roleUpdateSchema);
-  const role = await updateRole(session, id, input);
+  const role = await updateRole(session, id, input, requestId);
 
   return successResponse(role, { requestId });
 });
@@ -28,7 +28,7 @@ export const DELETE = withApiContext<Context>(async (request, context, requestId
 
   const session = await requireSession();
   const { id } = await context.params;
-  const result = await deleteRole(session, id);
+  const result = await deleteRole(session, id, requestId);
 
   return successResponse(result, { requestId });
 });

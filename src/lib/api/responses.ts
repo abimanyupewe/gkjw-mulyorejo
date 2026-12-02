@@ -53,6 +53,17 @@ export function noContentResponse(requestId: string): NextResponse {
   });
 }
 
+export function methodNotAllowedResponse(
+  requestId: string,
+  allow = "GET",
+): NextResponse {
+  return errorResponse(
+    new ApiError(405, "METHOD_NOT_ALLOWED", "Method tidak diizinkan."),
+    requestId,
+    { headers: { allow } },
+  );
+}
+
 export function errorResponse(
   error: ApiError,
   requestId: string,

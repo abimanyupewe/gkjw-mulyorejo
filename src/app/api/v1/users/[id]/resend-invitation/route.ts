@@ -14,7 +14,7 @@ export const POST = withApiContext<Context>(async (request, context, requestId) 
 
   const session = await requireSession();
   const { id } = await context.params;
-  const result = await resendInvitation(session, id);
+  const result = await resendInvitation(session, id, requestId);
 
   return successResponse(result, { requestId });
 });

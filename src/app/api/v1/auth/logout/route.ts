@@ -16,7 +16,7 @@ export const POST = withApi(async (request, requestId) => {
   await assertCsrf(request);
 
   const session = await requireSession();
-  await logout(session);
+  await logout(session, request, requestId);
   await clearSessionCookie();
   await clearCsrfCookie();
 

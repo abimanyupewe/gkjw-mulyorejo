@@ -218,3 +218,69 @@ model UserScope {
   @@index([userId])
   @@map("user_scopes")
 }
+
+model AuditLog {
+  id                String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  requestId         String?  @map("request_id") @db.VarChar(100)
+  actorUserId       String?  @map("actor_user_id") @db.Uuid
+  actorLabel        String   @default("Sistem") @map("actor_label") @db.VarChar(200)
+  actorRole         String?  @map("actor_role") @db.VarChar(100)
+  action            String   @db.VarChar(80)
+  module            String   @db.VarChar(40)
+  entityType        String?  @map("entity_type") @db.VarChar(50)
+  entityId          String?  @map("entity_id") @db.VarChar(100)
+  outcome           String   @default("SUCCESS") @db.VarChar(10)
+  description       String?  @db.VarChar(500)
+  ipHash            String?  @map("ip_hash") @db.Char(64)
+  userAgent         String?  @map("user_agent") @db.VarChar(500)
+  metadata          Json     @default("{}") @db.JsonB
+  metadataTruncated Boolean  @default(false) @map("metadata_truncated")
+
+  changes AuditLogChange[]
+
+  @@id([id, createdAt])
+  @@index([createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@index([module, createdAt(sort: Desc)])
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([requestId])
+  @@map("audit_logs")
+}
+
+model AuditLogChange {
+  id                String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  auditLogId        String   @map("audit_log_id") @db.Uuid
+  auditLogCreatedAt DateTime @map("audit_log_created_at") @db.Timestamptz(6)
+  fieldName         String   @map("field_name") @db.VarChar(100)
+  oldValue          String?  @map("old_value") @db.Text
+  newValue          String?  @map("new_value") @db.Text
+  isSensitive       Boolean  @default(false) @map("is_sensitive")
+  valueType         String?  @map("value_type") @db.VarChar(10)
+  valueHash         String?  @map("value_hash") @db.Char(64)
+
+  auditLog AuditLog @relation(fields: [auditLogId, auditLogCreatedAt], references: [id, createdAt], onDelete: Restrict)
+
+  @@unique([auditLogId, fieldName])
+  @@index([auditLogCreatedAt])
+  @@map("audit_log_changes")
+}
+
+model AuditLogAccess {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId   String?  @map("request_id") @db.VarChar(100)
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  actorLabel  String   @map("actor_label") @db.VarChar(200)
+  actorRole   String?  @map("actor_role") @db.VarChar(100)
+  accessType  String   @map("access_type") @db.VarChar(10)
+  filterHash  String?  @map("filter_hash") @db.Char(64)
+  rowCount    Int      @default(0) @map("row_count")
+  format      String?  @db.VarChar(10)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([accessType, createdAt(sort: Desc)])
+  @@map("audit_log_accesses")
+}

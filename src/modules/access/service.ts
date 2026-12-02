@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/api/errors";
 import { getPagination, paginationMeta } from "@/lib/api/pagination";
 import { requirePermission } from "@/modules/auth/session";
+import { recordAuditBestEffort } from "@/modules/audit-log/service";
 import { toPublicRole, toPublicUser } from "@/modules/auth/serializers";
 import { generateUniqueUsername } from "@/modules/auth/username";
 import {
@@ -205,7 +206,11 @@ export async function getUser(actor: AuthSession, id: string) {
   };
 }
 
-export async function createUser(actor: AuthSession, input: UserCreateInput) {
+export async function createUser(
+  actor: AuthSession,
+  input: UserCreateInput,
+  requestId: string,
+) {
   requirePermission(actor, "users.create");
 
   if (input.roleIds.length > 5) {
@@ -279,6 +284,21 @@ export async function createUser(actor: AuthSession, input: UserCreateInput) {
   } catch (error) {
     console.error("Invitation failed", { userId: user.id, error });
   }
+
+  await recordAuditBestEffort({
+    requestId,
+    actor: {
+      userId: actor.user.id,
+      label: actor.user.fullName,
+      role: actor.user.roles.length > 0 ? actor.user.roles.join(",") : null,
+    },
+    action: "USER_INVITED",
+    module: "access",
+    entityType: "user",
+    entityId: user.id,
+    description: "Mengundang akun baru",
+    metadata: { recipientCount: 1 },
+  });
 
   return {
     ...toPublicUser(user),
@@ -451,7 +471,11 @@ export async function deactivateUser(
   };
 }
 
-export async function resendInvitation(actor: AuthSession, id: string) {
+export async function resendInvitation(
+  actor: AuthSession,
+  id: string,
+  requestId: string,
+) {
   requirePermission(actor, "users.create");
 
   const user = await prisma.user.findUnique({
@@ -478,6 +502,21 @@ export async function resendInvitation(actor: AuthSession, id: string) {
     actor.user.id,
   );
 
+  await recordAuditBestEffort({
+    requestId,
+    actor: {
+      userId: actor.user.id,
+      label: actor.user.fullName,
+      role: actor.user.roles.length > 0 ? actor.user.roles.join(",") : null,
+    },
+    action: "USER_INVITED",
+    module: "access",
+    entityType: "user",
+    entityId: id,
+    description: "Mengirim ulang undangan akun",
+    metadata: { recipientCount: 1 },
+  });
+
   return { status };
 }
 
@@ -501,6 +540,7 @@ export async function assignRoles(
   actor: AuthSession,
   id: string,
   input: AssignRolesInput,
+  requestId: string,
 ) {
   requirePermission(actor, "users.role.assign");
 
@@ -591,6 +631,33 @@ export async function assignRoles(
     });
   });
 
+  if (granted.length > 0 || revoked.length > 0) {
+    await recordAuditBestEffort({
+      requestId,
+      actor: {
+        userId: actor.user.id,
+        label: actor.user.fullName,
+        role: actor.user.roles.length > 0 ? actor.user.roles.join(",") : null,
+      },
+      action: "ROLE_CHANGED",
+      module: "access",
+      entityType: "user",
+      entityId: id,
+      description: "Mengubah role akun",
+      metadata: {
+        reason: input.reason,
+        changedFieldCount: granted.length + revoked.length,
+      },
+      changes: [
+        {
+          fieldName: "roles",
+          oldValue: currentCodes.sort().join(","),
+          newValue: nextCodes.sort().join(","),
+        },
+      ],
+    });
+  }
+
   return { roles: nextCodes.sort() };
 }
 
@@ -608,7 +675,11 @@ export async function listRoles(actor: AuthSession) {
   return roles.map(toPublicRole);
 }
 
-export async function createRole(actor: AuthSession, input: RoleCreateInput) {
+export async function createRole(
+  actor: AuthSession,
+  input: RoleCreateInput,
+  requestId: string,
+) {
   requirePermission(actor, "roles.manage");
 
   const existing = await prisma.role.findUnique({
@@ -647,6 +718,21 @@ export async function createRole(actor: AuthSession, input: RoleCreateInput) {
     },
   });
 
+  await recordAuditBestEffort({
+    requestId,
+    actor: {
+      userId: actor.user.id,
+      label: actor.user.fullName,
+      role: actor.user.roles.length > 0 ? actor.user.roles.join(",") : null,
+    },
+    action: "PERMISSION_CHANGED",
+    module: "access",
+    entityType: "role",
+    entityId: role.id,
+    description: "Membuat role dan menetapkan permission",
+    metadata: { changedFieldCount: permissions.length },
+  });
+
   return toPublicRole(role);
 }
 
@@ -654,10 +740,14 @@ export async function updateRole(
   actor: AuthSession,
   id: string,
   input: RoleUpdateInput,
+  requestId: string,
 ) {
   requirePermission(actor, "roles.manage");
 
-  const role = await prisma.role.findUnique({ where: { id } });
+  const role = await prisma.role.findUnique({
+    where: { id },
+    include: { rolePermissions: { include: { permission: true } } },
+  });
 
   if (!role) {
     throw new ApiError(404, "NOT_FOUND", "Role tidak ditemukan.");
@@ -717,10 +807,68 @@ export async function updateRole(
     });
   });
 
+  const actorContext = {
+    userId: actor.user.id,
+    label: actor.user.fullName,
+    role: actor.user.roles.length > 0 ? actor.user.roles.join(",") : null,
+  };
+  const changes = [
+    ...(input.name !== undefined && input.name !== role.name
+      ? [{ fieldName: "name", oldValue: role.name, newValue: input.name }]
+      : []),
+    ...(input.description !== undefined && input.description !== role.description
+      ? [
+          {
+            fieldName: "description",
+            oldValue: role.description,
+            newValue: input.description,
+          },
+        ]
+      : []),
+  ];
+
+  if (changes.length > 0) {
+    await recordAuditBestEffort({
+      requestId,
+      actor: actorContext,
+      action: "ROLE_CHANGED",
+      module: "access",
+      entityType: "role",
+      entityId: id,
+      description: "Mengubah data role",
+      changes,
+    });
+  }
+
+  const currentPermissionCodes = new Set(
+    role.rolePermissions.map((item) => item.permission.code),
+  );
+  const permissionCodesChanged =
+    input.permissionCodes !== undefined &&
+    (input.permissionCodes.length !== currentPermissionCodes.size ||
+      input.permissionCodes.some((code) => !currentPermissionCodes.has(code)));
+
+  if (permissions && permissionCodesChanged) {
+    await recordAuditBestEffort({
+      requestId,
+      actor: actorContext,
+      action: "PERMISSION_CHANGED",
+      module: "access",
+      entityType: "role",
+      entityId: id,
+      description: "Mengubah permission role",
+      metadata: { changedFieldCount: permissions.length },
+    });
+  }
+
   return toPublicRole(updated);
 }
 
-export async function deleteRole(actor: AuthSession, id: string) {
+export async function deleteRole(
+  actor: AuthSession,
+  id: string,
+  requestId: string,
+) {
   requirePermission(actor, "roles.manage");
 
   const role = await prisma.role.findUnique({
@@ -746,6 +894,20 @@ export async function deleteRole(actor: AuthSession, id: string) {
   }
 
   await prisma.role.delete({ where: { id } });
+
+  await recordAuditBestEffort({
+    requestId,
+    actor: {
+      userId: actor.user.id,
+      label: actor.user.fullName,
+      role: actor.user.roles.length > 0 ? actor.user.roles.join(",") : null,
+    },
+    action: "ROLE_CHANGED",
+    module: "access",
+    entityType: "role",
+    entityId: id,
+    description: `Menghapus role ${role.code}`,
+  });
 
   return { id };
 }

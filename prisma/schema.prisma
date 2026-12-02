@@ -76,6 +76,22 @@ enum TransferDirection {
   @@map("transfer_direction")
 }
 
+enum FamilyStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("family_status")
+}
+
+enum FamilyRole {
+  HEAD
+  SPOUSE
+  CHILD
+  OTHER
+
+  @@map("family_role")
+}
+
 model User {
   id                 String     @id @default(uuid(7)) @db.Uuid
   username           String     @unique @db.VarChar(20)
@@ -105,6 +121,9 @@ model User {
   memberStatusChanges  MemberStatusHistory[]
   churchTransfers      ChurchTransfer[]
   deathConfirmations   DeathConfirmation[]   @relation("DeathConfirmedBy")
+  familiesCreated      Family[]              @relation("FamilyCreatedBy")
+  familiesUpdated      Family[]              @relation("FamilyUpdatedBy")
+  familyMembersCreated FamilyMember[]        @relation("FamilyMemberCreatedBy")
 
   @@index([status])
   @@index([fullName])
@@ -305,6 +324,8 @@ model Member {
   statusHistories   MemberStatusHistory[]
   transfers         ChurchTransfer[]
   deathConfirmation DeathConfirmation?
+  familyMemberships FamilyMember[]
+  headedFamilies    Family[]              @relation("FamilyHead")
 
   @@index([status])
   @@index([categoryId])
@@ -381,6 +402,58 @@ model DeathConfirmation {
   confirmedByUser User   @relation("DeathConfirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict)
 
   @@map("death_confirmations")
+}
+
+model Family {
+  id                String       @id @default(uuid(7)) @db.Uuid
+  familyNumber      String       @unique @map("family_number") @db.VarChar(10)
+  name              String       @db.VarChar(100)
+  headMemberId      String       @map("head_member_id") @db.Uuid
+  addressStreet     String?      @map("address_street") @db.VarChar(200)
+  addressRt         String?      @map("address_rt") @db.VarChar(3)
+  addressRw         String?      @map("address_rw") @db.VarChar(3)
+  addressVillage    String?      @map("address_village") @db.VarChar(100)
+  addressDistrict   String?      @map("address_district") @db.VarChar(100)
+  addressCity       String?      @map("address_city") @db.VarChar(100)
+  addressProvince   String?      @map("address_province") @db.VarChar(100)
+  addressPostalCode String?      @map("address_postal_code") @db.VarChar(5)
+  phone             String?      @db.VarChar(20)
+  status            FamilyStatus @default(ACTIVE)
+  createdBy         String       @map("created_by") @db.Uuid
+  updatedBy         String?      @map("updated_by") @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  headMember    Member         @relation("FamilyHead", fields: [headMemberId], references: [id], onDelete: Restrict)
+  createdByUser User           @relation("FamilyCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser User?          @relation("FamilyUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  members       FamilyMember[]
+
+  @@index([status])
+  @@index([headMemberId])
+  @@index([addressCity])
+  @@map("families")
+}
+
+model FamilyMember {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  familyId  String     @map("family_id") @db.Uuid
+  memberId  String     @map("member_id") @db.Uuid
+  role      FamilyRole
+  joinedAt  DateTime   @map("joined_at") @db.Date
+  leftAt    DateTime?  @map("left_at") @db.Date
+  reason    String?    @db.VarChar(200)
+  createdBy String     @map("created_by") @db.Uuid
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  family        Family @relation(fields: [familyId], references: [id], onDelete: Restrict)
+  member        Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  createdByUser User   @relation("FamilyMemberCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([familyId], map: "ix_family_members_family")
+  @@index([memberId, joinedAt(sort: Desc)], map: "ix_family_members_member")
+  @@map("family_members")
 }
 
 model AuditLog {

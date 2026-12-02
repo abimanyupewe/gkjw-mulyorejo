@@ -1,8 +1,51 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-members` (dari `development` yang sudah menerima merge audit log).
+Branch aktif: `feature/backend-families` (dari `development` yang sudah menerima merge members).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-02 — Families selesai (slice core)
+
+- Schema keluarga ditambahkan ke `prisma/schema.prisma`: enum `family_status`, `family_role`; model `Family` dan `FamilyMember`; relasi ke `Member` dan `User`.
+- Migration manual `20261202100000_add_families` dibuat dan diterapkan ke Neon:
+  - sequence global `family_number_seq`;
+  - constraint format nomor keluarga, nama, alamat, RT/RW, kode pos, telepon, tanggal bergabung/keluar;
+  - partial unique index `ux_family_members_active_member` dan `ux_family_members_active_head`;
+  - trigger larangan hapus keluarga/keanggotaan dan perubahan identitas keanggotaan;
+  - constraint trigger integritas kepala keluarga dan status nonaktif;
+  - trigger `members_family_integrity` yang menolak status `DECEASED`/`TRANSFERRED` selama masih ada keanggotaan keluarga aktif;
+  - view `v_family_list`, `v_family_export`, dan `v_member_family_active`.
+- Modul `src/modules/families` dibuat:
+  - schema Zod create/update/assign/remove/head/status/list/export;
+  - service daftar, detail, create, update, assign member, remove member, ganti kepala, deactivate/activate, export CSV/XLSX, dan `closeActiveMembershipForMember` untuk transaksi domain members;
+  - serializer daftar/detail/keanggotaan/status.
+- Route API dibuat:
+  - `GET/POST /api/v1/families`;
+  - `GET/PATCH /api/v1/families/[id]`;
+  - `POST /api/v1/families/[id]/members`;
+  - `POST /api/v1/families/[id]/members/[memberId]/remove`;
+  - `PATCH /api/v1/families/[id]/head`;
+  - `POST /api/v1/families/[id]/deactivate`;
+  - `POST /api/v1/families/[id]/activate`;
+  - `GET /api/v1/families/export`.
+- Audit diperluas: `FAMILY_MEMBER_ADDED`, `FAMILY_MEMBER_REMOVED`, `FAMILY_HEAD_CHANGED`, `FAMILY_DEACTIVATED`, `FAMILY_ACTIVATED`, `FAMILY_EXPORTED`; metadata allowlist ditambah `familyId`, `familyNumber`, `familyName`, `headMemberId`, `newHeadId`, `previousHeadId`, `previousHeadRole`, `memberId`, `role`, `activeMemberCount`.
+- Integrasi members selesai:
+  - daftar/detail anggota menampilkan `family`; `familyAddress` dipakai bila alamat anggota kosong;
+  - filter `hasFamily` memakai keanggotaan keluarga aktif;
+  - export anggota mengisi kolom Nama Keluarga;
+  - status `DECEASED` dan transfer keluar menutup keanggotaan keluarga dalam transaksi yang sama, lalu mencatat audit `FAMILY_MEMBER_REMOVED`;
+  - kegagalan penutupan keluarga dipetakan ke `MBR_FAMILY_CONFLICT`.
+- Unit test baru untuk schema families. `npm test` lolos: 11 file, 44 test.
+- Verifikasi:
+  - `npm run lint`, `npm run typecheck`, `npm run build` lolos; seluruh route families terdeteksi;
+  - smoke test service langsung: create keluarga default name, list/search, detail, assign spouse/child, update alamat, ganti kepala, remove anggota, deactivate ditolak saat masih ada anggota, unique partial index menolak baris aktif ganda, export CSV/XLSX, kematian kepala menutup keanggotaan dan `headAssigned=false`, transfer keluar menutup keanggotaan, deactivate setelah semua keluar, activate tanpa anggota ditolak `FAM_NO_ACTIVE_MEMBER`;
+  - data smoke, audit smoke, akun sementara, dan sequence keluarga/anggota sudah dibersihkan/direset; database pengembangan kembali 0 user, 0 member, 0 keluarga.
+- Batas slice / belum dikerjakan:
+  - export PDF belum didukung (hanya CSV/XLSX); response export masih file langsung, belum signed URL;
+  - UI `/cms/families` belum dibuat;
+  - aturan data menyatakan keluarga `ACTIVE` wajib punya `HEAD` aktif, tetapi test integrasi TC-FAM-050/052 mengharapkan keluarga tetap aktif tanpa kepala setelah kepala meninggal/transfer. Trigger saat ini mengizinkan state itu hanya bila anggota kepala berstatus `DECEASED`/`TRANSFERRED`; perlu keputusan spec bila aturan ingin diperketat;
+  - test TC-FAM-038 (aktivasi keluarga `INACTIVE` yang masih punya anggota) bertentangan dengan syarat deaktivasi yang mengharuskan tidak ada anggota aktif; endpoint activate sudah mendukung state tersebut bila data dibuat di luar alur normal.
+- Belum di-commit dan belum di-push; menunggu konfirmasi.
 
 ## 2026-12-02 — Members selesai (slice core)
 
@@ -47,7 +90,7 @@ Format: entri terbaru di atas.
   - integrasi domain `families` belum ada: `family`/`familyAddress` selalu `null`, filter `hasFamily=true` mengembalikan kosong, penutupan keluarga saat pindah/meninggal belum dilakukan;
   - notifikasi kematian dan modul `administration` lengkap belum ada;
   - `death_confirmations` sudah dibuat minimum, tetapi koreksi/administrasi terkait belum diimplementasikan.
-- Belum di-commit dan belum di-push; menunggu konfirmasi.
+- Sudah di-commit, di-push, dan merged ke `development` melalui PR #4 (`946c41f`).
 
 ## 2026-12-02 — Audit log selesai (slice)
 

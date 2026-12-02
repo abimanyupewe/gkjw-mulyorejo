@@ -9,6 +9,10 @@ import { hashValue } from "@/lib/security/hash";
 import { requirePermission } from "@/modules/auth/session";
 import { recordAuditBestEffort } from "@/modules/audit-log/service";
 import { createDeathConfirmation } from "@/modules/administration/death-confirmations";
+import {
+  closeActiveMembershipForMember,
+  type FamilyClosure,
+} from "@/modules/families/service";
 import type { AuthSession } from "@/modules/auth/types";
 import {
   dateOnlyToUtc,
@@ -42,9 +46,34 @@ const MAX_EXPORT_ROWS = 50_000;
 
 type MemberStatus = "ACTIVE" | "INACTIVE" | "TRANSFERRED" | "DECEASED";
 
+const familyMembershipInclude = {
+  where: { leftAt: null, family: { status: "ACTIVE" as const } },
+  take: 1,
+  select: {
+    role: true,
+    family: {
+      select: {
+        id: true,
+        familyNumber: true,
+        name: true,
+        status: true,
+        addressStreet: true,
+        addressRt: true,
+        addressRw: true,
+        addressVillage: true,
+        addressDistrict: true,
+        addressCity: true,
+        addressProvince: true,
+        addressPostalCode: true,
+      },
+    },
+  },
+} as const;
+
 const memberInclude = {
   category: true,
   contacts: true,
+  familyMemberships: familyMembershipInclude,
   createdByUser: {
     select: { id: true, fullName: true },
   },
@@ -262,12 +291,21 @@ function buildMemberWhere(
   const statuses = (query.status ?? ["ACTIVE", "INACTIVE", "TRANSFERRED"]) as MemberStatus[];
   const ageRange = birthDateRange(query);
   const hasAgeRange = Object.keys(ageRange).length > 0;
+  const activeFamilyWhere = {
+    leftAt: null,
+    family: { status: "ACTIVE" as const },
+  };
 
   return {
     status: { in: statuses },
     ...(query.categoryId ? { categoryId: query.categoryId } : {}),
     ...(query.gender ? { gender: query.gender } : {}),
-    ...(query.hasFamily === true ? { id: { in: [] } } : {}),
+    ...(query.hasFamily === true
+      ? { familyMemberships: { some: activeFamilyWhere } }
+      : {}),
+    ...(query.hasFamily === false
+      ? { familyMemberships: { none: activeFamilyWhere } }
+      : {}),
     ...(hasAgeRange ? { birthDate: { ...ageRange } } : {}),
     ...(rawSearch
       ? {
@@ -510,7 +548,7 @@ export async function listMembers(actor: AuthSession, query: MemberListQuery) {
   const [items, total] = await Promise.all([
     prisma.member.findMany({
       where,
-      include: { category: true },
+      include: { category: true, familyMemberships: familyMembershipInclude },
       orderBy,
       skip: pagination.skip,
       take: pagination.take,
@@ -887,33 +925,77 @@ export async function changeMemberStatus(
       "death.deathDate",
     );
 
-    await prisma.$transaction(async (tx) => {
-      await createDeathConfirmation(tx, {
-        memberId: id,
-        deathDate: dateOnlyToUtc(input.death!.deathDate),
-        deathPlace: input.death!.deathPlace ?? null,
-        cause: input.death!.cause ?? null,
-        documentNumber: input.death!.documentNumber ?? null,
-        notes: input.death!.notes ?? null,
-        confirmedBy: actor.user.id,
-      });
+    const familyClosures: FamilyClosure[] = [];
 
-      await tx.member.update({
-        where: { id },
-        data: { status: "DECEASED", updatedBy: actor.user.id },
-      });
-
-      await tx.memberStatusHistory.create({
-        data: {
+    try {
+      await prisma.$transaction(async (tx) => {
+        const closure = await closeActiveMembershipForMember(tx, {
           memberId: id,
-          fromStatus: member.status,
-          toStatus: "DECEASED",
-          effectiveDate: dateOnlyToUtc(input.effectiveDate),
+          leftAt: input.effectiveDate,
           reason: input.reason,
           actorId: actor.user.id,
-        },
+        });
+
+        if (closure) {
+          familyClosures.push(closure);
+        }
+
+        await createDeathConfirmation(tx, {
+          memberId: id,
+          deathDate: dateOnlyToUtc(input.death!.deathDate),
+          deathPlace: input.death!.deathPlace ?? null,
+          cause: input.death!.cause ?? null,
+          documentNumber: input.death!.documentNumber ?? null,
+          notes: input.death!.notes ?? null,
+          confirmedBy: actor.user.id,
+        });
+
+        await tx.member.update({
+          where: { id },
+          data: { status: "DECEASED", updatedBy: actor.user.id },
+        });
+
+        await tx.memberStatusHistory.create({
+          data: {
+            memberId: id,
+            fromStatus: member.status,
+            toStatus: "DECEASED",
+            effectiveDate: dateOnlyToUtc(input.effectiveDate),
+            reason: input.reason,
+            actorId: actor.user.id,
+          },
+        });
       });
-    });
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+
+      throw new ApiError(
+        409,
+        "MBR_FAMILY_CONFLICT",
+        "Keanggotaan keluarga tidak dapat ditutup. Periksa data keluarga anggota.",
+      );
+    }
+
+    for (const familyClosure of familyClosures) {
+      await recordAuditBestEffort({
+        requestId,
+        actor: actorContext(actor),
+        action: "FAMILY_MEMBER_REMOVED",
+        module: "families",
+        entityType: "family",
+        entityId: familyClosure.familyId,
+        description: "Menutup keanggotaan keluarga karena anggota meninggal",
+        metadata: {
+          familyId: familyClosure.familyId,
+          familyNumber: familyClosure.familyNumber,
+          memberId: familyClosure.memberId,
+          reason: familyClosure.reason,
+        },
+        changes: [{ fieldName: "leftAt", newValue: familyClosure.leftAt }],
+      });
+    }
 
     await recordAuditBestEffort({
       requestId,
@@ -1088,6 +1170,7 @@ export async function createTransfer(
   }
 
   const nextStatus: MemberStatus = input.direction === "OUT" ? "TRANSFERRED" : "ACTIVE";
+  const familyClosures: FamilyClosure[] = [];
 
   try {
     const transfer = await prisma.$transaction(async (tx) => {
@@ -1102,6 +1185,19 @@ export async function createTransfer(
           actorId: actor.user.id,
         },
       });
+
+      if (input.direction === "OUT") {
+        const closure = await closeActiveMembershipForMember(tx, {
+          memberId: id,
+          leftAt: input.transferDate,
+          reason: transferReason(input.direction, input.churchName),
+          actorId: actor.user.id,
+        });
+
+        if (closure) {
+          familyClosures.push(closure);
+        }
+      }
 
       await tx.member.update({
         where: { id },
@@ -1148,6 +1244,25 @@ export async function createTransfer(
       ],
     });
 
+    for (const familyClosure of familyClosures) {
+      await recordAuditBestEffort({
+        requestId,
+        actor: actorContext(actor),
+        action: "FAMILY_MEMBER_REMOVED",
+        module: "families",
+        entityType: "family",
+        entityId: familyClosure.familyId,
+        description: "Menutup keanggotaan keluarga karena anggota transfer keluar",
+        metadata: {
+          familyId: familyClosure.familyId,
+          familyNumber: familyClosure.familyNumber,
+          memberId: familyClosure.memberId,
+          reason: familyClosure.reason,
+        },
+        changes: [{ fieldName: "leftAt", newValue: familyClosure.leftAt }],
+      });
+    }
+
     return {
       transfer: toChurchTransfer(transfer),
       member: {
@@ -1165,6 +1280,18 @@ export async function createTransfer(
           message: "Nomor surat sudah digunakan.",
         },
       ]);
+    }
+
+    if (error instanceof ApiError) {
+      throw error;
+    }
+
+    if (input.direction === "OUT") {
+      throw new ApiError(
+        409,
+        "MBR_FAMILY_CONFLICT",
+        "Keanggotaan keluarga tidak dapat ditutup. Periksa data keluarga anggota.",
+      );
     }
 
     throw error;
@@ -1378,6 +1505,7 @@ type ExportRow = {
   address: string;
   phone: string | null;
   email: string | null;
+  familyName: string;
   nik?: string | null;
 };
 
@@ -1388,6 +1516,7 @@ function buildExportRows(
   return members.map((member) => {
     const phone = member.contacts.find((contact) => contact.type === "PHONE")?.value ?? null;
     const email = member.contacts.find((contact) => contact.type === "EMAIL")?.value ?? null;
+    const familyName = member.familyMemberships?.[0]?.family.name ?? "";
     const address = [
       member.addressStreet,
       member.addressRt ? `RT ${member.addressRt}` : null,
@@ -1412,6 +1541,7 @@ function buildExportRows(
       address: address || "",
       phone,
       email,
+      familyName,
       ...(includeNik ? { nik: member.nik } : {}),
     };
   });
@@ -1446,7 +1576,7 @@ function exportValues(row: ExportRow, includeNik: boolean): string[] {
     row.address,
     row.phone ?? "",
     row.email ?? "",
-    "",
+    row.familyName,
     ...(includeNik ? [row.nik ?? ""] : []),
   ];
 }

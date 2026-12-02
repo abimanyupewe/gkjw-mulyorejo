@@ -11,7 +11,7 @@ const genderSchema = z.enum(["MALE", "FEMALE"], {
   message: "Jenis kelamin wajib dipilih.",
 });
 
-const dateSchema = z
+export const dateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD.")
   .refine((value) => {
@@ -66,7 +66,7 @@ const nikSchema = z.preprocess(
     .optional(),
 );
 
-const phoneSchema = z.preprocess(
+export const phoneSchema = z.preprocess(
   (value) => (value === "" ? null : value),
   z
     .string()
@@ -92,7 +92,7 @@ const emailSchema = z.preprocess(
     .optional(),
 );
 
-const addressSchema = z
+export const addressSchema = z
   .object({
     street: nullableText(200, "Alamat maksimal 200 karakter."),
     rt: z.preprocess(

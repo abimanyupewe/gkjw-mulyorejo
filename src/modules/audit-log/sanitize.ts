@@ -19,6 +19,16 @@ const METADATA_KEYS = new Set([
   "candidateCount",
   "direction",
   "churchName",
+  "familyId",
+  "familyNumber",
+  "familyName",
+  "headMemberId",
+  "newHeadId",
+  "previousHeadId",
+  "previousHeadRole",
+  "memberId",
+  "role",
+  "activeMemberCount",
 ]);
 
 const SENSITIVE_FIELD_PATTERN =

@@ -15,6 +15,24 @@ type MemberContactLike = {
   isPrimary: boolean;
 };
 
+type MemberFamilyLike = {
+  role: "HEAD" | "SPOUSE" | "CHILD" | "OTHER";
+  family: {
+    id: string;
+    familyNumber: string;
+    name: string;
+    status: "ACTIVE" | "INACTIVE";
+    addressStreet: string | null;
+    addressRt: string | null;
+    addressRw: string | null;
+    addressVillage: string | null;
+    addressDistrict: string | null;
+    addressCity: string | null;
+    addressProvince: string | null;
+    addressPostalCode: string | null;
+  };
+};
+
 type MemberLike = {
   id: string;
   memberNumber: string;
@@ -38,6 +56,7 @@ type MemberLike = {
   updatedAt: Date;
   category: MemberCategoryLike;
   contacts?: MemberContactLike[];
+  familyMemberships?: MemberFamilyLike[];
   createdByUser?: {
     id: string;
     fullName: string;
@@ -61,6 +80,46 @@ function hasAddress(member: MemberLike): boolean {
   return Object.values(addressOf(member)).some((value) => value !== null);
 }
 
+function activeFamily(member: MemberLike): MemberFamilyLike | null {
+  return (
+    member.familyMemberships?.find(
+      (membership) => membership.family.status === "ACTIVE",
+    ) ?? null
+  );
+}
+
+function familySummary(membership: MemberFamilyLike | null) {
+  if (!membership) {
+    return null;
+  }
+
+  return {
+    id: membership.family.id,
+    familyNumber: membership.family.familyNumber,
+    name: membership.family.name,
+    role: membership.role,
+  };
+}
+
+function familyAddress(membership: MemberFamilyLike | null) {
+  if (!membership) {
+    return null;
+  }
+
+  const address = {
+    street: membership.family.addressStreet,
+    rt: membership.family.addressRt,
+    rw: membership.family.addressRw,
+    village: membership.family.addressVillage,
+    district: membership.family.addressDistrict,
+    city: membership.family.addressCity,
+    province: membership.family.addressProvince,
+    postalCode: membership.family.addressPostalCode,
+  };
+
+  return Object.values(address).some((value) => value !== null) ? address : null;
+}
+
 export function toMemberList(member: MemberLike) {
   return {
     id: member.id,
@@ -76,12 +135,13 @@ export function toMemberList(member: MemberLike) {
       name: member.category.name,
     },
     status: member.status,
-    family: null,
+    family: familySummary(activeFamily(member)),
     updatedAt: member.updatedAt.toISOString(),
   };
 }
 
 export function toMemberDetail(member: MemberLike) {
+  const membership = activeFamily(member);
   return {
     id: member.id,
     memberNumber: member.memberNumber,
@@ -104,8 +164,8 @@ export function toMemberDetail(member: MemberLike) {
         isPrimary: contact.isPrimary,
       })) ?? [],
     address: hasAddress(member) ? addressOf(member) : null,
-    familyAddress: null,
-    family: null,
+    familyAddress: hasAddress(member) ? null : familyAddress(membership),
+    family: familySummary(membership),
     photoUrl: member.photoUrl,
     notes: member.notes,
     createdBy: member.createdByUser ?? null,

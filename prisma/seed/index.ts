@@ -2,7 +2,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { env } from "../../src/lib/env";
-import { permissionSeedData, roleSeedData } from "./data";
+import { memberCategorySeedData, permissionSeedData, roleSeedData } from "./data";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
@@ -102,10 +102,27 @@ async function main(): Promise<void> {
         skipDuplicates: true,
       });
     }
+
+    for (const category of memberCategorySeedData) {
+      await tx.memberCategory.upsert({
+        where: { code: category.code },
+        create: {
+          code: category.code,
+          name: category.name,
+          description: category.description,
+          sortOrder: category.sortOrder,
+        },
+        update: {
+          name: category.name,
+          description: category.description,
+          sortOrder: category.sortOrder,
+        },
+      });
+    }
   });
 
   console.log(
-    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission.`,
+    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota.`,
   );
 }
 

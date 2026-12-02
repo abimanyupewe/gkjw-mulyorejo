@@ -45,6 +45,37 @@ enum ScopeType {
   @@map("scope_type")
 }
 
+enum Gender {
+  MALE
+  FEMALE
+
+  @@map("gender")
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+  TRANSFERRED
+  DECEASED
+
+  @@map("member_status")
+}
+
+enum ContactType {
+  PHONE
+  EMAIL
+  WHATSAPP
+
+  @@map("contact_type")
+}
+
+enum TransferDirection {
+  IN
+  OUT
+
+  @@map("transfer_direction")
+}
+
 model User {
   id                 String     @id @default(uuid(7)) @db.Uuid
   username           String     @unique @db.VarChar(20)
@@ -60,15 +91,20 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  roles                UserRole[]        @relation("UserRoles")
-  assignedRoles        UserRole[]        @relation("UserRoleAssignedBy")
-  roleHistories        UserRoleHistory[] @relation("UserRoleHistoryUser")
-  actedRoleHistories   UserRoleHistory[] @relation("UserRoleHistoryActor")
+  roles                UserRole[]            @relation("UserRoles")
+  assignedRoles        UserRole[]            @relation("UserRoleAssignedBy")
+  roleHistories        UserRoleHistory[]     @relation("UserRoleHistoryUser")
+  actedRoleHistories   UserRoleHistory[]     @relation("UserRoleHistoryActor")
   sessions             Session[]
   loginHistories       LoginHistory[]
-  accountTokens        AccountToken[]    @relation("AccountTokenUser")
-  createdAccountTokens AccountToken[]    @relation("AccountTokenCreatedBy")
+  accountTokens        AccountToken[]        @relation("AccountTokenUser")
+  createdAccountTokens AccountToken[]        @relation("AccountTokenCreatedBy")
   scopes               UserScope[]
+  membersCreated       Member[]              @relation("MemberCreatedBy")
+  membersUpdated       Member[]              @relation("MemberUpdatedBy")
+  memberStatusChanges  MemberStatusHistory[]
+  churchTransfers      ChurchTransfer[]
+  deathConfirmations   DeathConfirmation[]   @relation("DeathConfirmedBy")
 
   @@index([status])
   @@index([fullName])
@@ -217,6 +253,134 @@ model UserScope {
   @@unique([userId, scopeType, commissionId])
   @@index([userId])
   @@map("user_scopes")
+}
+
+model MemberCategory {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(255)
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  members Member[]
+
+  @@index([isActive, sortOrder])
+  @@map("member_categories")
+}
+
+model Member {
+  id                String       @id @default(uuid(7)) @db.Uuid
+  memberNumber      String       @unique @map("member_number") @db.VarChar(10)
+  fullName          String       @map("full_name") @db.VarChar(100)
+  normalizedName    String       @map("normalized_name") @db.VarChar(100)
+  gender            Gender
+  birthPlace        String?      @map("birth_place") @db.VarChar(100)
+  birthDate         DateTime?    @map("birth_date") @db.Date
+  nik               String?      @unique @db.VarChar(16)
+  photoUrl          String?      @map("photo_url") @db.Text
+  photoPublicId     String?      @map("photo_public_id") @db.VarChar(255)
+  categoryId        String       @map("category_id") @db.Uuid
+  status            MemberStatus @default(ACTIVE)
+  addressStreet     String?      @map("address_street") @db.VarChar(200)
+  addressRt         String?      @map("address_rt") @db.VarChar(3)
+  addressRw         String?      @map("address_rw") @db.VarChar(3)
+  addressVillage    String?      @map("address_village") @db.VarChar(100)
+  addressDistrict   String?      @map("address_district") @db.VarChar(100)
+  addressCity       String?      @map("address_city") @db.VarChar(100)
+  addressProvince   String?      @map("address_province") @db.VarChar(100)
+  addressPostalCode String?      @map("address_postal_code") @db.VarChar(5)
+  notes             String?      @db.VarChar(500)
+  createdBy         String       @map("created_by") @db.Uuid
+  updatedBy         String?      @map("updated_by") @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category          MemberCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdByUser     User                  @relation("MemberCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser     User?                 @relation("MemberUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  contacts          MemberContact[]
+  statusHistories   MemberStatusHistory[]
+  transfers         ChurchTransfer[]
+  deathConfirmation DeathConfirmation?
+
+  @@index([status])
+  @@index([categoryId])
+  @@index([normalizedName])
+  @@index([birthDate])
+  @@map("members")
+}
+
+model MemberContact {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  memberId  String      @map("member_id") @db.Uuid
+  type      ContactType
+  value     String      @db.VarChar(254)
+  isPrimary Boolean     @default(false) @map("is_primary")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@index([memberId])
+  @@map("member_contacts")
+}
+
+model MemberStatusHistory {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  memberId      String        @map("member_id") @db.Uuid
+  fromStatus    MemberStatus? @map("from_status")
+  toStatus      MemberStatus  @map("to_status")
+  effectiveDate DateTime      @map("effective_date") @db.Date
+  reason        String?       @db.VarChar(200)
+  actorId       String        @map("actor_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  actor  User   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([memberId, createdAt(sort: Desc)])
+  @@index([actorId])
+  @@map("member_status_histories")
+}
+
+model ChurchTransfer {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  memberId     String            @map("member_id") @db.Uuid
+  direction    TransferDirection
+  churchName   String            @map("church_name") @db.VarChar(150)
+  transferDate DateTime          @map("transfer_date") @db.Date
+  letterNumber String?           @unique @map("letter_number") @db.VarChar(50)
+  notes        String?           @db.VarChar(500)
+  actorId      String            @map("actor_id") @db.Uuid
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  actor  User   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([memberId, transferDate(sort: Desc)])
+  @@index([actorId])
+  @@map("church_transfers")
+}
+
+model DeathConfirmation {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  memberId         String   @unique @map("member_id") @db.Uuid
+  deathDate        DateTime @map("death_date") @db.Date
+  deathPlace       String?  @map("death_place") @db.VarChar(150)
+  cause            String?  @db.VarChar(150)
+  documentNumber   String?  @map("document_number") @db.VarChar(50)
+  notes            String?  @db.VarChar(500)
+  confirmedBy      String   @map("confirmed_by") @db.Uuid
+  administrationId String?  @map("administration_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member          Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  confirmedByUser User   @relation("DeathConfirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict)
+
+  @@map("death_confirmations")
 }
 
 model AuditLog {

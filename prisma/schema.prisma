@@ -116,6 +116,28 @@ enum MinistryStatus {
   @@map("ministry_status")
 }
 
+enum WorshipScheduleStatus {
+  DRAFT
+  PUBLISHED
+  COMPLETED
+  CANCELLED
+
+  @@map("worship_schedule_status")
+}
+
+enum WorshipOfficerRole {
+  PENGKHOTBAH
+  LITURGI
+  DOA
+  PEMBACAAN_ALKITAB
+  PUJIAN
+  MULTIMEDIA
+  USHER
+  LAINNYA
+
+  @@map("worship_officer_role")
+}
+
 model User {
   id                 String     @id @default(uuid(7)) @db.Uuid
   username           String     @unique @db.VarChar(20)
@@ -131,32 +153,38 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  roles                          UserRole[]               @relation("UserRoles")
-  assignedRoles                  UserRole[]               @relation("UserRoleAssignedBy")
-  roleHistories                  UserRoleHistory[]        @relation("UserRoleHistoryUser")
-  actedRoleHistories             UserRoleHistory[]        @relation("UserRoleHistoryActor")
+  roles                          UserRole[]                 @relation("UserRoles")
+  assignedRoles                  UserRole[]                 @relation("UserRoleAssignedBy")
+  roleHistories                  UserRoleHistory[]          @relation("UserRoleHistoryUser")
+  actedRoleHistories             UserRoleHistory[]          @relation("UserRoleHistoryActor")
   sessions                       Session[]
   loginHistories                 LoginHistory[]
-  accountTokens                  AccountToken[]           @relation("AccountTokenUser")
-  createdAccountTokens           AccountToken[]           @relation("AccountTokenCreatedBy")
+  accountTokens                  AccountToken[]             @relation("AccountTokenUser")
+  createdAccountTokens           AccountToken[]             @relation("AccountTokenCreatedBy")
   scopes                         UserScope[]
-  membersCreated                 Member[]                 @relation("MemberCreatedBy")
-  membersUpdated                 Member[]                 @relation("MemberUpdatedBy")
+  membersCreated                 Member[]                   @relation("MemberCreatedBy")
+  membersUpdated                 Member[]                   @relation("MemberUpdatedBy")
   memberStatusChanges            MemberStatusHistory[]
   churchTransfers                ChurchTransfer[]
-  deathConfirmations             DeathConfirmation[]      @relation("DeathConfirmedBy")
-  familiesCreated                Family[]                 @relation("FamilyCreatedBy")
-  familiesUpdated                Family[]                 @relation("FamilyUpdatedBy")
-  familyMembersCreated           FamilyMember[]           @relation("FamilyMemberCreatedBy")
-  organizationPeriodsCreated     OrganizationPeriod[]     @relation("OrganizationPeriodCreatedBy")
-  organizationPeriodsUpdated     OrganizationPeriod[]     @relation("OrganizationPeriodUpdatedBy")
-  organizationAssignmentsCreated OrganizationAssignment[] @relation("OrganizationAssignmentCreatedBy")
-  organizationAssignmentsEnded   OrganizationAssignment[] @relation("OrganizationAssignmentEndedBy")
-  pastorAssignmentsCreated       PastorAssignment[]       @relation("PastorAssignmentCreatedBy")
-  ministriesCreated              Ministry[]               @relation("MinistryCreatedBy")
-  ministriesUpdated              Ministry[]               @relation("MinistryUpdatedBy")
-  ministryMembershipsCreated     MinistryMembership[]     @relation("MinistryMembershipCreatedBy")
-  ministryAssignmentsCreated     MinistryAssignment[]     @relation("MinistryAssignmentCreatedBy")
+  deathConfirmations             DeathConfirmation[]        @relation("DeathConfirmedBy")
+  familiesCreated                Family[]                   @relation("FamilyCreatedBy")
+  familiesUpdated                Family[]                   @relation("FamilyUpdatedBy")
+  familyMembersCreated           FamilyMember[]             @relation("FamilyMemberCreatedBy")
+  organizationPeriodsCreated     OrganizationPeriod[]       @relation("OrganizationPeriodCreatedBy")
+  organizationPeriodsUpdated     OrganizationPeriod[]       @relation("OrganizationPeriodUpdatedBy")
+  organizationAssignmentsCreated OrganizationAssignment[]   @relation("OrganizationAssignmentCreatedBy")
+  organizationAssignmentsEnded   OrganizationAssignment[]   @relation("OrganizationAssignmentEndedBy")
+  pastorAssignmentsCreated       PastorAssignment[]         @relation("PastorAssignmentCreatedBy")
+  ministriesCreated              Ministry[]                 @relation("MinistryCreatedBy")
+  ministriesUpdated              Ministry[]                 @relation("MinistryUpdatedBy")
+  ministryMembershipsCreated     MinistryMembership[]       @relation("MinistryMembershipCreatedBy")
+  ministryAssignmentsCreated     MinistryAssignment[]       @relation("MinistryAssignmentCreatedBy")
+  worshipSchedulesCreated        WorshipSchedule[]          @relation("WorshipScheduleCreatedBy")
+  worshipSchedulesUpdated        WorshipSchedule[]          @relation("WorshipScheduleUpdatedBy")
+  worshipOfficersCreated         WorshipOfficer[]           @relation("WorshipOfficerCreatedBy")
+  scheduleRevisions              ScheduleRevision[]         @relation("ScheduleRevisionActor")
+  worshipAttendanceRecorded      WorshipAttendanceSummary[] @relation("WorshipAttendanceRecordedBy")
+  worshipAttendanceUpdated       WorshipAttendanceSummary[] @relation("WorshipAttendanceUpdatedBy")
 
   @@index([status])
   @@index([fullName])
@@ -362,6 +390,7 @@ model Member {
   organizationAssignments OrganizationAssignment[]
   pastorAssignments       PastorAssignment[]
   ministryMemberships     MinistryMembership[]
+  worshipOfficers         WorshipOfficer[]
 
   @@index([status])
   @@index([categoryId])
@@ -718,6 +747,119 @@ model MinistryAssignment {
   @@index([ministryId, isActive])
   @@index([membershipId, isActive])
   @@map("ministry_assignments")
+}
+
+model WorshipCategory {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  code        String    @unique @db.VarChar(30)
+  name        String    @db.VarChar(100)
+  description String?   @db.VarChar(255)
+  defaultDay  Int?      @map("default_day") @db.SmallInt
+  defaultTime DateTime? @map("default_time") @db.Time(0)
+  isActive    Boolean   @default(true) @map("is_active")
+  sortOrder   Int       @default(0) @map("sort_order") @db.SmallInt
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  schedules WorshipSchedule[]
+
+  @@index([isActive, sortOrder])
+  @@map("worship_categories")
+}
+
+model WorshipSchedule {
+  id           String                @id @default(uuid(7)) @db.Uuid
+  categoryId   String                @map("category_id") @db.Uuid
+  serviceDate  DateTime              @map("service_date") @db.Date
+  startTime    DateTime              @map("start_time") @db.Time(0)
+  endTime      DateTime              @map("end_time") @db.Time(0)
+  location     String                @db.VarChar(150)
+  theme        String                @db.VarChar(200)
+  notes        String?               @db.VarChar(1000)
+  status       WorshipScheduleStatus @default(DRAFT)
+  cancelReason String?               @map("cancel_reason") @db.VarChar(200)
+  publishedAt  DateTime?             @map("published_at") @db.Timestamptz(6)
+  completedAt  DateTime?             @map("completed_at") @db.Timestamptz(6)
+  createdBy    String                @map("created_by") @db.Uuid
+  updatedBy    String?               @map("updated_by") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category          WorshipCategory           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdByUser     User                      @relation("WorshipScheduleCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser     User?                     @relation("WorshipScheduleUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  officers          WorshipOfficer[]
+  revisions         ScheduleRevision[]
+  attendanceSummary WorshipAttendanceSummary?
+
+  @@index([serviceDate(sort: Desc)])
+  @@index([status, serviceDate])
+  @@index([categoryId, serviceDate])
+  @@map("worship_schedules")
+}
+
+model WorshipOfficer {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  scheduleId      String             @map("schedule_id") @db.Uuid
+  role            WorshipOfficerRole
+  memberId        String?            @map("member_id") @db.Uuid
+  externalName    String?            @map("external_name") @db.VarChar(100)
+  externalOrigin  String?            @map("external_origin") @db.VarChar(100)
+  externalContact String?            @map("external_contact") @db.VarChar(50)
+  note            String?            @db.VarChar(200)
+  sortOrder       Int                @default(0) @map("sort_order") @db.SmallInt
+  createdBy       String             @map("created_by") @db.Uuid
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  schedule      WorshipSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  member        Member?         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  createdByUser User            @relation("WorshipOfficerCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([scheduleId, role, sortOrder])
+  @@index([memberId, createdAt(sort: Desc)])
+  @@map("worship_officers")
+}
+
+model ScheduleRevision {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  scheduleId     String   @map("schedule_id") @db.Uuid
+  revisionNumber Int      @map("revision_number")
+  changedFields  String[] @map("changed_fields")
+  before         Json
+  after          Json
+  reason         String   @db.VarChar(200)
+  actorId        String   @map("actor_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  schedule WorshipSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  actor    User            @relation("ScheduleRevisionActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@unique([scheduleId, revisionNumber])
+  @@index([scheduleId, revisionNumber(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("schedule_revisions")
+}
+
+model WorshipAttendanceSummary {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  scheduleId       String    @unique @map("schedule_id") @db.Uuid
+  memberCount      Int       @map("member_count")
+  guestCount       Int       @map("guest_count")
+  totalCount       Int       @default(dbgenerated("(member_count + guest_count)")) @map("total_count")
+  notes            String?   @db.VarChar(500)
+  recordedBy       String    @map("recorded_by") @db.Uuid
+  recordedAt       DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  updatedBy        String?   @map("updated_by") @db.Uuid
+  updatedAt        DateTime? @map("updated_at") @db.Timestamptz(6)
+  lastChangeReason String?   @map("last_change_reason") @db.VarChar(200)
+
+  schedule       WorshipSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  recordedByUser User            @relation("WorshipAttendanceRecordedBy", fields: [recordedBy], references: [id], onDelete: Restrict)
+  updatedByUser  User?           @relation("WorshipAttendanceUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+
+  @@index([recordedAt])
+  @@map("worship_attendance_summaries")
 }
 
 model AuditLog {

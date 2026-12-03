@@ -1,8 +1,59 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-ministries` (dari `development` yang sudah menerima merge organization).
+Branch aktif: `feature/backend-worship` (dari `development` yang sudah menerima merge ministries).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-03 — Worship selesai (slice core)
+
+- Schema ibadah ditambahkan ke `prisma/schema.prisma`: enum `worship_schedule_status`, `worship_officer_role`; model `WorshipCategory`, `WorshipSchedule`, `WorshipOfficer`, `ScheduleRevision`, `WorshipAttendanceSummary`; relasi ke `Member` dan `User`.
+- Migration manual dibuat dan diterapkan ke Neon:
+  - `20261203120000_add_worship`: tabel kategori/jadwal/petugas/revisi/kehadiran, constraint format kode/nama/tanggal/jam/durasi/alasan, generated column `total_count`, partial unique index slot jadwal dan anggota per jadwal, index laporan;
+  - `20261203130000_fix_worship_timezone_constraints`: memperbaiki constraint publikasi agar `DRAFT → COMPLETED` tetap valid, dan batas tanggal/kehadiran memakai zona waktu `Asia/Jakarta`;
+  - trigger larangan hapus kategori/jadwal/rekap, trigger revisi append-only, trigger kategori aktif, trigger anggota petugas harus `ACTIVE`, trigger kehadiran hanya untuk jadwal lampau dan tidak dibatalkan;
+  - view `v_worship_public_schedule`, `v_worship_schedule_detail`, `v_worship_report_monthly`.
+- Seed kategori ibadah ditambahkan: `IBADAH_MINGGU`, `IBADAH_PEMUDA`, `IBADAH_ANAK`, `IBADAH_KELUARGA`, `IBADAH_KAUM_BAPAK`, `IBADAH_KAUM_PEREMPUAN`. Seed dijalankan ulang: 6 kategori ibadah.
+- Modul `src/modules/worship` dibuat:
+  - schema Zod kategori, jadwal, petugas, revisi, kehadiran, laporan, export, dan endpoint publik;
+  - service kategori, jadwal, siklus status, petugas, revisi, kehadiran, laporan, export CSV/XLSX, dan endpoint publik;
+  - serializer internal/publik dengan `externalContact` hanya dikembalikan pada detail internal bila aktor punya `worship.manage`;
+  - rate limit 300/menit baca, 60/menit mutasi, 100/menit publik.
+- Aturan yang diterapkan:
+  - jadwal `CANCELLED` dikecualikan dari unique slot; `COMPLETED`/`CANCELLED` terminal;
+  - publikasi wajib minimal satu `PENGKHOTBAH`; revisi jadwal `PUBLISHED` wajib alasan 10–200 karakter;
+  - perubahan petugas pada jadwal `PUBLISHED` membuat revisi; snapshot revisi tidak memuat `externalContact`;
+  - satu anggota maksimal satu tugas per jadwal; kapasitas peran dikunci dengan row lock jadwal;
+  - kehadiran ditolak untuk jadwal mendatang/dibatalkan, hanya satu rekap per jadwal, dan otomatis menyelesaikan jadwal;
+  - perubahan kehadiran setelah 7 hari wajib alasan;
+  - laporan maksimal 5 tahun dan export maksimal 50.000 baris;
+  - cache publik 5 menit dengan tag `worship-public`, diinvalidasi pada setiap mutasi.
+- Route API dibuat:
+  - `GET/POST /api/v1/worship/categories`;
+  - `PATCH /api/v1/worship/categories/[id]`;
+  - `POST /api/v1/worship/categories/[id]/deactivate`;
+  - `GET/POST /api/v1/worship/schedules`;
+  - `GET/PATCH /api/v1/worship/schedules/[id]`;
+  - `POST /api/v1/worship/schedules/[id]/publish|complete|cancel`;
+  - `POST /api/v1/worship/schedules/[id]/officers`;
+  - `PATCH/DELETE /api/v1/worship/schedules/[id]/officers/[officerId]`;
+  - `GET /api/v1/worship/schedules/[id]/revisions`;
+  - `POST/PATCH /api/v1/worship/schedules/[id]/attendance`;
+  - `GET /api/v1/worship/reports` dan `/reports/export`;
+  - `GET /api/v1/public/worship/schedules`.
+- Audit diperluas: `WORSHIP_CATEGORY_*`, `WORSHIP_SCHEDULE_*`, `WORSHIP_OFFICER_*`, `WORSHIP_ATTENDANCE_*`; metadata allowlist ditambah field ibadah yang aman.
+- Unit test schema worship ditambahkan. `npm test` lolos: 14 file, 77 test.
+- Verifikasi:
+  - `npm run lint`, `npm run typecheck`, dan `npm run build` lolos; seluruh route worship dan publik terdeteksi;
+  - smoke test DB dalam transaksi rollback: time roundtrip `07:00–09:00` benar, generated `total_count` = 12, `DRAFT → COMPLETED` valid, kehadiran WIB valid;
+  - smoke test produksi: `GET /api/v1/public/worship/schedules` mengembalikan `200` dan `{"data":[]}`;
+  - database pengembangan kembali bersih: 6 kategori seed, 0 jadwal, 0 petugas, 0 revisi, 0 rekap, 0 user.
+- Batas slice / keputusan yang belum final:
+  - UI `/cms/worship` dan `/jadwal-ibadah` belum dibuat;
+  - notifikasi perubahan jadwal masih berupa penanda `notified` di response, belum mengirim event ke domain `notifications` yang belum ada;
+  - export PDF belum tersedia (hanya CSV/XLSX);
+  - penguncian kapasitas peran hanya di service; trigger kapasitas database belum ditambahkan;
+  - belum ada test integrasi route/service dengan database nyata.
+- Belum di-commit dan belum di-push; menunggu konfirmasi.
 
 ## 2026-12-03 — Ministries selesai (slice core)
 

@@ -97,6 +97,58 @@ export const memberCategorySeedData = [
   },
 ] as const;
 
+export const administrationTypeSeedData = [
+  {
+    code: "BAPTIS",
+    name: "Baptis",
+    description: "Administrasi baptis dewasa dan anak.",
+    requiresNumber: true,
+    sortOrder: 10,
+  },
+  {
+    code: "SIDI",
+    name: "Sidi",
+    description: "Administrasi sidi anggota jemaat.",
+    requiresNumber: true,
+    sortOrder: 20,
+  },
+  {
+    code: "PERNIKAHAN",
+    name: "Pernikahan",
+    description: "Administrasi pernikahan gerejawi.",
+    requiresNumber: true,
+    sortOrder: 30,
+  },
+  {
+    code: "KEMATIAN",
+    name: "Kematian",
+    description: "Administrasi dan pencatatan kematian anggota.",
+    requiresNumber: true,
+    sortOrder: 40,
+  },
+  {
+    code: "PINDAH_MASUK",
+    name: "Pindah Masuk",
+    description: "Administrasi penerimaan anggota pindahan.",
+    requiresNumber: true,
+    sortOrder: 50,
+  },
+  {
+    code: "PINDAH_KELUAR",
+    name: "Pindah Keluar",
+    description: "Administrasi pengeluaran anggota pindah.",
+    requiresNumber: true,
+    sortOrder: 60,
+  },
+  {
+    code: "SURAT_KETERANGAN",
+    name: "Surat Keterangan",
+    description: "Surat keterangan umum jemaat.",
+    requiresNumber: true,
+    sortOrder: 70,
+  },
+] as const;
+
 export const ministryCategorySeedData = [
   {
     code: "ANAK",

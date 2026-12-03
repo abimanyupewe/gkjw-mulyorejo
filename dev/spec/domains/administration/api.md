@@ -33,7 +33,7 @@
 | POST | `/administrations/:id/documents/:documentId/archive` | `administration.issue` | FR-ADM-005 |
 | POST | `/administration/death-confirmations` | `administration.create` + `members.status.deceased.confirm` | FR-ADM-007 |
 
-Rate limit: 300/menit GET, 60/menit mutasi, 20/menit unggah dokumen.
+Rate limit: 300/menit GET, 60/menit mutasi, 20/menit penambahan tautan dokumen.
 
 ## 2. Jenis dan persyaratan
 
@@ -271,14 +271,17 @@ Hanya dari `REJECTED`; error `ADM_INVALID_TRANSITION` (409).
 
 ## 9. Dokumen
 
-`POST /administrations/:id/documents` — `multipart/form-data`:
+Dokumen tidak diunggah ke server. Pelaku menyimpan berkas di Google Drive, lalu menempelkan tautan berbagi ke sistem.
+
+`POST /administrations/:id/documents` — `application/json`:
 
 | Field | Tipe | Wajib |
 | :--- | :--- | :--- |
-| `file` | binary | ya |
+| `driveUrl` | string | ya; HTTPS `drive.google.com`, `docs.google.com`, atau `drive.usercontent.google.com` |
 | `requirementId` | uuid | tidak |
 | `documentNumber` | string | tidak |
 | `notes` | string | tidak |
+| `expectedUpdatedAt` | ISO 8601 | tidak |
 
 Respons 201:
 
@@ -287,17 +290,17 @@ Respons 201:
   "data": {
     "id": "...",
     "documentNumber": "BAP-2026-001",
-    "originalName": "surat-baptis.pdf",
-    "mimeType": "application/pdf",
-    "sizeBytes": 2048000,
-    "uploadedAt": "2026-11-27T09:00:00+07:00"
+    "driveUrl": "https://drive.google.com/file/d/abc123/view?usp=sharing",
+    "uploadedAt": "2026-11-27T09:00:00+07:00",
+    "archivedAt": null,
+    "notes": null
   }
 }
 ```
 
-Error: `ADM_DOCUMENT_TYPE_NOT_ALLOWED` (422), `ADM_DOCUMENT_TOO_LARGE` (422), `ADM_DOCUMENT_INVALID_CONTENT` (422), `ADM_RECORD_LOCKED` (409).
+Error: `VALIDATION_ERROR` (422) bila tautan bukan tautan Google Drive/Google Docs yang valid, `ADM_DOCUMENT_NUMBER_DUPLICATE` (409), `ADM_RECORD_LOCKED` (409).
 
-`GET /administrations/:id/documents/:documentId/download` → `{ "data": { "url": "https://storage...", "expiresAt": "..." } }`. URL 5 menit, `Content-Disposition: attachment`.
+`GET /administrations/:id/documents/:documentId/download` → `{ "data": { "url": "https://drive.google.com/...", "provider": "google_drive", "expiresAt": null } }`. URL adalah tautan Drive yang tersimpan; tidak ada signed URL atau streaming berkas.
 
 `POST /administrations/:id/documents/:documentId/archive` — body `{ "notes": "Dokumen lama." }`; error `ADM_DOCUMENT_NOT_ARCHIVABLE` (409).
 
@@ -360,7 +363,7 @@ Error: `ADM_DEATH_ALREADY_CONFIRMED` (409), `ADM_DEATH_DATE_INVALID` (422), `ADM
 1. Semua mutasi administrasi memakai `expectedUpdatedAt`.
 2. Endpoint workflow hanya menerima transisi valid; tidak ada endpoint generik `PATCH status`.
 3. Nomor dibuat di dalam transaksi penerbitan dengan sequence; kegagalan generate membatalkan transisi.
-4. Dokumen diunggah ke bucket privat; respons hanya metadata, bukan URL permanen.
+4. Dokumen disimpan di Google Drive; sistem hanya menyimpan tautan dan metadata, bukan berkas.
 5. `administration_number` dan `document_number` tidak pernah dipakai ulang.
 6. Audit log domain ini melengkapi `administration_histories`, bukan menggantikannya.
 7. Tidak ada endpoint delete administrasi, peserta (setelah submit), atau dokumen.

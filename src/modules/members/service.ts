@@ -8,7 +8,6 @@ import { getRateLimit, rateLimitHeaders, recordRateLimitFailure } from "@/lib/ra
 import { hashValue } from "@/lib/security/hash";
 import { requirePermission } from "@/modules/auth/session";
 import { recordAuditBestEffort } from "@/modules/audit-log/service";
-import { createDeathConfirmation } from "@/modules/administration/death-confirmations";
 import {
   closeActiveMembershipForMember,
   type FamilyClosure,
@@ -18,6 +17,7 @@ import {
   invalidatePublicCache as invalidateMinistriesPublicCache,
   type MinistryClosure,
 } from "@/modules/ministries/service";
+import { markMemberDeceased } from "./mark-deceased";
 import type { AuthSession } from "@/modules/auth/types";
 import {
   dateOnlyToUtc,
@@ -935,51 +935,22 @@ export async function changeMemberStatus(
 
     try {
       await prisma.$transaction(async (tx) => {
-        const closure = await closeActiveMembershipForMember(tx, {
+        const result = await markMemberDeceased(tx, {
           memberId: id,
-          leftAt: input.effectiveDate,
+          statusFrom: member.status,
+          effectiveDate: input.effectiveDate,
           reason: input.reason,
-          actorId: actor.user.id,
-        });
-
-        if (closure) {
-          familyClosures.push(closure);
-        }
-
-        ministryClosures.push(
-          ...(await closeMemberMemberships(tx, {
-            memberId: id,
-            effectiveDate: input.effectiveDate,
-            reason: input.reason,
-            actorId: actor.user.id,
-          })),
-        );
-
-        await createDeathConfirmation(tx, {
-          memberId: id,
-          deathDate: dateOnlyToUtc(input.death!.deathDate),
+          deathDate: input.death!.deathDate,
           deathPlace: input.death!.deathPlace ?? null,
           cause: input.death!.cause ?? null,
           documentNumber: input.death!.documentNumber ?? null,
           notes: input.death!.notes ?? null,
+          confirmedByName: actor.user.fullName,
           confirmedBy: actor.user.id,
         });
 
-        await tx.member.update({
-          where: { id },
-          data: { status: "DECEASED", updatedBy: actor.user.id },
-        });
-
-        await tx.memberStatusHistory.create({
-          data: {
-            memberId: id,
-            fromStatus: member.status,
-            toStatus: "DECEASED",
-            effectiveDate: dateOnlyToUtc(input.effectiveDate),
-            reason: input.reason,
-            actorId: actor.user.id,
-          },
-        });
+        familyClosures.push(...result.familyClosures);
+        ministryClosures.push(...result.ministryClosures);
       });
     } catch (error) {
       if (error instanceof ApiError) {

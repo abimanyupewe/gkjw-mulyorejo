@@ -104,6 +104,22 @@ const METADATA_KEYS = new Set([
   "closesAt",
   "startsAt",
   "endsAt",
+  "administrationId",
+  "administrationNumber",
+  "administrationTypeId",
+  "administrationTypeCode",
+  "requirementId",
+  "requirementCode",
+  "submissionId",
+  "documentId",
+  "documentNumber",
+  "participantId",
+  "participantRole",
+  "incompleteCount",
+  "documentCount",
+  "isHistorical",
+  "deathDate",
+  "confirmedByName",
 ]);
 
 const SENSITIVE_FIELD_PATTERN =

@@ -21,6 +21,39 @@ export async function parseJson<T>(request: Request, schema: z.ZodType<T>): Prom
   return result.data;
 }
 
+export async function parseOptionalJson<T>(
+  request: Request,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const text = await request.text();
+
+  if (!text.trim()) {
+    const empty = schema.safeParse({});
+
+    if (!empty.success) {
+      throw validationErrorFromZod(empty.error);
+    }
+
+    return empty.data;
+  }
+
+  let body: unknown;
+
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new ApiError(422, "VALIDATION_ERROR", "Body JSON tidak valid.");
+  }
+
+  const result = schema.safeParse(body);
+
+  if (!result.success) {
+    throw validationErrorFromZod(result.error);
+  }
+
+  return result.data;
+}
+
 export function parseQuery<T>(request: Request, schema: z.ZodType<T>): T {
   const url = new URL(request.url);
   const query = Object.fromEntries(url.searchParams.entries());

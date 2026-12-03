@@ -1,8 +1,58 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-worship` (dari `development` yang sudah menerima merge ministries).
+Branch aktif: `feature/backend-events` (dari `development` yang sudah menerima merge worship).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-03 — Events selesai (slice core)
+
+- Schema event ditambahkan ke `prisma/schema.prisma`: enum `event_category`, `event_status`, `event_participant_status`; model `Event`, `EventSchedule`, `EventRegistration`, `EventParticipant`; relasi ke `User` dan `Member`.
+- Migration manual `20261203140000_add_events` dibuat dan diterapkan ke Neon:
+  - constraint judul/slug/deskripsi/kategori, rentang tanggal jadwal 2000–3 tahun, jam 04:00–23:00, durasi maksimal 12 jam, lokasi, periode pendaftaran, kuota, status peserta, dan alasan pembatalan;
+  - unique slot jadwal per event, unique konfigurasi pendaftaran, partial unique index anggota aktif per event, index pencarian/laporan;
+  - trigger larangan hapus event/konfigurasi/peserta, event terminal immutable, publikasi wajib deskripsi + minimal satu jadwal, dan trigger pemeliharaan `first_schedule_date`/`last_schedule_date`;
+  - view `v_event_participant_summary`, `v_event_list`, dan `v_event_public`.
+- Modul `src/modules/events` dibuat:
+  - schema Zod event, jadwal, pendaftaran, peserta, status peserta, filter daftar, publik, dan registrasi publik;
+  - service CRUD event tanpa delete, siklus `DRAFT → PUBLISHED → COMPLETED/CANCELLED`, jadwal, konfigurasi/buka/tutup pendaftaran, daftar/tambah peserta, perubahan status, publikasi, pembatalan, dan registrasi publik;
+  - serializer internal/publik dengan kontak peserta dan alasan batal hanya untuk pemegang `events.participant.manage`;
+  - rate limit 300/menit baca, 60/menit mutasi, 60/menit publik, dan 5/jam/IP + 30/jam/event untuk registrasi publik.
+- Aturan yang diterapkan:
+  - slug otomatis dari judul dan diberi sufiks bila bentrok;
+  - publikasi wajib deskripsi dan minimal satu jadwal; event `COMPLETED`/`CANCELLED` terkunci;
+  - jadwal tidak boleh beririsan dalam event yang sama; jadwal terakhir event `PUBLISHED` tidak dapat dihapus;
+  - pendaftaran harus ditutup sebelum jadwal terakhir; kuota tidak boleh di bawah jumlah peserta aktif;
+  - identitas peserta internal harus salah satu: anggota aktif atau nama eksternal; anggota tidak boleh terdaftar dua kali pada event yang sama;
+  - pembatalan peserta wajib alasan 10–200 karakter dan ditolak setelah event dimulai; `NO_SHOW → ATTENDED` hanya admin gereja dan wajib alasan;
+  - pembatalan event membatalkan seluruh peserta aktif, menutup pendaftaran, dan mengembalikan `notificationsQueued`;
+  - cache publik 5 menit dengan tag `events-public`, diinvalidasi pada setiap mutasi.
+- Route API dibuat:
+  - `GET/POST /api/v1/events`;
+  - `GET/PATCH /api/v1/events/[id]`;
+  - `POST /api/v1/events/[id]/publish|complete|cancel`;
+  - `POST /api/v1/events/[id]/schedules`;
+  - `PATCH/DELETE /api/v1/events/[id]/schedules/[scheduleId]`;
+  - `PUT /api/v1/events/[id]/registration`;
+  - `POST /api/v1/events/[id]/registration/open|close`;
+  - `GET/POST /api/v1/events/[id]/participants`;
+  - `POST /api/v1/events/[id]/participants/[participantId]/status`;
+  - `GET /api/v1/public/events` dan `GET /api/v1/public/events/[slug]`;
+  - `POST /api/v1/public/events/[slug]/registrations`.
+- Audit diperluas: `EVENT_CREATED`, `EVENT_UPDATED`, `EVENT_PUBLISHED`, `EVENT_COMPLETED`, `EVENT_CANCELLED`, `EVENT_SCHEDULE_*`, `EVENT_REGISTRATION_*`, `EVENT_QUOTA_UPDATED`, `EVENT_PARTICIPANT_*`; metadata allowlist ditambah field event yang aman.
+- Helper `parseOptionalJson` ditambahkan agar endpoint dengan body opsional (publish/open/close) tetap menerima body kosong.
+- Unit test schema event ditambahkan. `npm test` lolos: 15 file, 90 test.
+- Verifikasi:
+  - `npm run lint`, `npm run typecheck`, dan `npm run build` lolos; seluruh route event dan publik terdeteksi;
+  - smoke test service langsung: create event, tambah jadwal, publish, konfigurasi + buka pendaftaran, tambah peserta, ubah jadwal (1 notifikasi antre), konfirmasi peserta, detail ringkasan, dan pembatalan event (1 peserta batal, 1 notifikasi antre);
+  - smoke test API publik lewat server Next: list 200, detail 200, registrasi publik 201, dan detail berikutnya menampilkan `activeParticipantCount=1`/`remainingQuota=4`;
+  - data smoke event, peserta, audit, dan user sementara sudah dibersihkan; database pengembangan kembali tanpa data event.
+- Batas slice / keputusan yang belum final:
+  - UI `/cms/events`, `/kegiatan`, dan `/kegiatan/[slug]` belum dibuat;
+  - notifikasi masih berupa hitungan `notificationsQueued`; job asinkron dan `notification_deliveries` belum dibuat karena domain `notifications` belum ada;
+  - job harian otomatis untuk menandai event lampau `COMPLETED` belum dijadwalkan;
+  - `contact` pada detail publik masih statis (`Sekretariat Jemaat`, telepon `null`) karena belum ada konfigurasi kontak jemaat;
+  - belum ada test integrasi route/service dengan database nyata di Vitest.
+- Belum di-commit dan belum di-push; menunggu konfirmasi.
 
 ## 2026-12-03 — Worship selesai (slice core)
 

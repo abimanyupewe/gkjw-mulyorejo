@@ -92,6 +92,23 @@ enum FamilyRole {
   @@map("family_role")
 }
 
+enum OrgPositionLevel {
+  MAJELIS
+  PENGURUS
+  PELAYANAN
+  LAINNYA
+
+  @@map("org_position_level")
+}
+
+enum PastorAssignmentType {
+  PENDETA_JEMAAT
+  PENDETA_PEMBANTU
+  PENDETA_TAMU
+
+  @@map("pastor_assignment_type")
+}
+
 model User {
   id                 String     @id @default(uuid(7)) @db.Uuid
   username           String     @unique @db.VarChar(20)
@@ -107,23 +124,28 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  roles                UserRole[]            @relation("UserRoles")
-  assignedRoles        UserRole[]            @relation("UserRoleAssignedBy")
-  roleHistories        UserRoleHistory[]     @relation("UserRoleHistoryUser")
-  actedRoleHistories   UserRoleHistory[]     @relation("UserRoleHistoryActor")
-  sessions             Session[]
-  loginHistories       LoginHistory[]
-  accountTokens        AccountToken[]        @relation("AccountTokenUser")
-  createdAccountTokens AccountToken[]        @relation("AccountTokenCreatedBy")
-  scopes               UserScope[]
-  membersCreated       Member[]              @relation("MemberCreatedBy")
-  membersUpdated       Member[]              @relation("MemberUpdatedBy")
-  memberStatusChanges  MemberStatusHistory[]
-  churchTransfers      ChurchTransfer[]
-  deathConfirmations   DeathConfirmation[]   @relation("DeathConfirmedBy")
-  familiesCreated      Family[]              @relation("FamilyCreatedBy")
-  familiesUpdated      Family[]              @relation("FamilyUpdatedBy")
-  familyMembersCreated FamilyMember[]        @relation("FamilyMemberCreatedBy")
+  roles                          UserRole[]               @relation("UserRoles")
+  assignedRoles                  UserRole[]               @relation("UserRoleAssignedBy")
+  roleHistories                  UserRoleHistory[]        @relation("UserRoleHistoryUser")
+  actedRoleHistories             UserRoleHistory[]        @relation("UserRoleHistoryActor")
+  sessions                       Session[]
+  loginHistories                 LoginHistory[]
+  accountTokens                  AccountToken[]           @relation("AccountTokenUser")
+  createdAccountTokens           AccountToken[]           @relation("AccountTokenCreatedBy")
+  scopes                         UserScope[]
+  membersCreated                 Member[]                 @relation("MemberCreatedBy")
+  membersUpdated                 Member[]                 @relation("MemberUpdatedBy")
+  memberStatusChanges            MemberStatusHistory[]
+  churchTransfers                ChurchTransfer[]
+  deathConfirmations             DeathConfirmation[]      @relation("DeathConfirmedBy")
+  familiesCreated                Family[]                 @relation("FamilyCreatedBy")
+  familiesUpdated                Family[]                 @relation("FamilyUpdatedBy")
+  familyMembersCreated           FamilyMember[]           @relation("FamilyMemberCreatedBy")
+  organizationPeriodsCreated     OrganizationPeriod[]     @relation("OrganizationPeriodCreatedBy")
+  organizationPeriodsUpdated     OrganizationPeriod[]     @relation("OrganizationPeriodUpdatedBy")
+  organizationAssignmentsCreated OrganizationAssignment[] @relation("OrganizationAssignmentCreatedBy")
+  organizationAssignmentsEnded   OrganizationAssignment[] @relation("OrganizationAssignmentEndedBy")
+  pastorAssignmentsCreated       PastorAssignment[]       @relation("PastorAssignmentCreatedBy")
 
   @@index([status])
   @@index([fullName])
@@ -317,15 +339,17 @@ model Member {
   createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  category          MemberCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  createdByUser     User                  @relation("MemberCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
-  updatedByUser     User?                 @relation("MemberUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
-  contacts          MemberContact[]
-  statusHistories   MemberStatusHistory[]
-  transfers         ChurchTransfer[]
-  deathConfirmation DeathConfirmation?
-  familyMemberships FamilyMember[]
-  headedFamilies    Family[]              @relation("FamilyHead")
+  category                MemberCategory           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdByUser           User                     @relation("MemberCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser           User?                    @relation("MemberUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  contacts                MemberContact[]
+  statusHistories         MemberStatusHistory[]
+  transfers               ChurchTransfer[]
+  deathConfirmation       DeathConfirmation?
+  familyMemberships       FamilyMember[]
+  headedFamilies          Family[]                 @relation("FamilyHead")
+  organizationAssignments OrganizationAssignment[]
+  pastorAssignments       PastorAssignment[]
 
   @@index([status])
   @@index([categoryId])
@@ -454,6 +478,99 @@ model FamilyMember {
   @@index([familyId], map: "ix_family_members_family")
   @@index([memberId, joinedAt(sort: Desc)], map: "ix_family_members_member")
   @@map("family_members")
+}
+
+model OrganizationPeriod {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  name        String    @unique @db.VarChar(100)
+  startDate   DateTime  @map("start_date") @db.Date
+  endDate     DateTime  @map("end_date") @db.Date
+  isActive    Boolean   @default(false) @map("is_active")
+  isPublished Boolean   @default(false) @map("is_published")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  createdBy   String    @map("created_by") @db.Uuid
+  updatedBy   String?   @map("updated_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdByUser User                     @relation("OrganizationPeriodCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser User?                    @relation("OrganizationPeriodUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  assignments   OrganizationAssignment[]
+
+  @@index([isActive])
+  @@index([startDate(sort: Desc)])
+  @@map("organization_periods")
+}
+
+model OrganizationPosition {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  code        String           @unique @db.VarChar(30)
+  name        String           @db.VarChar(100)
+  description String?          @db.VarChar(255)
+  level       OrgPositionLevel
+  maxHolders  Int              @default(1) @map("max_holders") @db.SmallInt
+  isActive    Boolean          @default(true) @map("is_active")
+  isPublic    Boolean          @default(false) @map("is_public")
+  sortOrder   Int              @default(0) @map("sort_order") @db.SmallInt
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assignments OrganizationAssignment[]
+
+  @@index([isActive, sortOrder])
+  @@index([level])
+  @@map("organization_positions")
+}
+
+model OrganizationAssignment {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  periodId     String    @map("period_id") @db.Uuid
+  positionId   String    @map("position_id") @db.Uuid
+  memberId     String    @map("member_id") @db.Uuid
+  startDate    DateTime  @map("start_date") @db.Date
+  endDate      DateTime? @map("end_date") @db.Date
+  isActive     Boolean   @default(true) @map("is_active")
+  decreeNumber String?   @map("decree_number") @db.VarChar(50)
+  notes        String?   @db.VarChar(500)
+  endedReason  String?   @map("ended_reason") @db.VarChar(200)
+  createdBy    String    @map("created_by") @db.Uuid
+  endedBy      String?   @map("ended_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  period        OrganizationPeriod   @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  position      OrganizationPosition @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  member        Member               @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  createdByUser User                 @relation("OrganizationAssignmentCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  endedByUser   User?                @relation("OrganizationAssignmentEndedBy", fields: [endedBy], references: [id], onDelete: Restrict)
+
+  @@index([periodId, isActive])
+  @@index([positionId, isActive])
+  @@index([memberId, startDate(sort: Desc)])
+  @@map("organization_assignments")
+}
+
+model PastorAssignment {
+  id             String               @id @default(uuid(7)) @db.Uuid
+  pastorName     String               @map("pastor_name") @db.VarChar(100)
+  pastorMemberId String?              @map("pastor_member_id") @db.Uuid
+  type           PastorAssignmentType
+  startDate      DateTime             @map("start_date") @db.Date
+  endDate        DateTime?            @map("end_date") @db.Date
+  isActive       Boolean              @default(true) @map("is_active")
+  decreeNumber   String?              @map("decree_number") @db.VarChar(50)
+  notes          String?              @db.VarChar(500)
+  endedReason    String?              @map("ended_reason") @db.VarChar(200)
+  createdBy      String               @map("created_by") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  member        Member? @relation(fields: [pastorMemberId], references: [id], onDelete: SetNull)
+  createdByUser User    @relation("PastorAssignmentCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([isActive, startDate(sort: Desc)])
+  @@index([pastorMemberId])
+  @@map("pastor_assignments")
 }
 
 model AuditLog {

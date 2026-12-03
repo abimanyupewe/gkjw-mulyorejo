@@ -1,8 +1,57 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-families` (dari `development` yang sudah menerima merge members).
+Branch aktif: `feature/backend-organization` (dari `development` yang sudah menerima merge families).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-03 — Organization selesai (slice core)
+
+- Schema organisasi ditambahkan ke `prisma/schema.prisma`: enum `org_position_level`, `pastor_assignment_type`; model `OrganizationPeriod`, `OrganizationPosition`, `OrganizationAssignment`, `PastorAssignment`; relasi ke `Member` dan `User`.
+- Migration manual `20261202110000_add_organization` dibuat dan diterapkan ke Neon:
+  - constraint rentang periode, satu periode aktif, publikasi hanya periode aktif, format kode posisi, kapasitas, dan tanggal penugasan;
+  - partial unique index `ux_org_period_active`, `ux_org_assignment_member_active`, `ux_org_assignment_unique_active`, dan `ux_pastor_single_active_jemaat`;
+  - trigger larangan hapus periode/posisi/penugasan/pendeta;
+  - trigger penugasan harus berada di dalam periode dan anggota harus `ACTIVE` saat dibuat;
+  - trigger perubahan tanggal periode menolak penugasan di luar rentang;
+  - view `v_org_structure`, `v_org_public_structure`, dan `v_pastor_active`.
+- Seed posisi awal ditambahkan di `prisma/seed/data.ts`: `KETUA_MAJELIS`, `WAKIL_KETUA_MAJELIS`, `SEKRETARIS`, `BENDAHARA`, `ANGGOTA_MAJELIS`, `PENDETA_JEMAAT`. Seed runner memakai timeout transaksi 30 detik agar stabil di Neon.
+- Modul `src/modules/organization` dibuat:
+  - schema Zod posisi, periode, penugasan, pendeta, filter, dan aksi;
+  - service CRUD posisi, siklus periode, aktivasi/publikasi, penugasan struktural, penugasan pendeta, serta endpoint publik;
+  - serializer posisi/periode/penugasan/pendeta;
+  - rate limit 300/menit baca, 60/menit mutasi, 100/menit publik.
+- Aturan yang diterapkan:
+  - satu anggota hanya boleh punya satu penugasan struktural aktif;
+  - kapasitas posisi dikunci dengan `SELECT ... FOR UPDATE` agar dua request paralel tidak melewati kapasitas;
+  - periode tumpang tindih dicek dalam transaksi dengan advisory lock;
+  - mengaktifkan periode lain otomatis menonaktifkan dan membatalkan publikasi periode lama;
+  - publikasi wajib konfirmasi, periode aktif, dan memiliki penugasan aktif;
+  - respons publik tidak memuat `memberId`, `nik`, `address`, `decreeNumber`, atau `notes`.
+- Route API dibuat:
+  - `GET/POST /api/v1/organization/positions`;
+  - `PATCH /api/v1/organization/positions/[id]`;
+  - `POST /api/v1/organization/positions/[id]/deactivate`;
+  - `GET/POST /api/v1/organization/periods`;
+  - `PATCH /api/v1/organization/periods/[id]`;
+  - `POST /api/v1/organization/periods/[id]/activate|publish|unpublish`;
+  - `GET/POST /api/v1/organization/assignments`;
+  - `POST /api/v1/organization/assignments/[id]/end`;
+  - `GET/POST /api/v1/organization/pastors`;
+  - `PATCH /api/v1/organization/pastors/[id]`;
+  - `POST /api/v1/organization/pastors/[id]/end`;
+  - `GET /api/v1/public/organization`.
+- Audit diperluas: `ORG_POSITION_CREATED`, `ORG_POSITION_UPDATED`, `ORG_PERIOD_CREATED`, `ORG_PERIOD_UPDATED`, `ORG_PERIOD_ACTIVATED`, `ORG_PERIOD_DEACTIVATED`, `ORG_PERIOD_PUBLISHED`, `ORG_PERIOD_UNPUBLISHED`, `ORG_ASSIGNMENT_CREATED`, `ORG_ASSIGNMENT_ENDED`, `PASTOR_ASSIGNMENT_CREATED`, `PASTOR_ASSIGNMENT_UPDATED`, `PASTOR_ASSIGNMENT_ENDED`.
+- Unit test schema organisasi ditambahkan. `npm test` lolos: 12 file, 52 test.
+- Verifikasi:
+  - `npm run lint`, `npm run typecheck`, `npm run build` lolos; seluruh route organisasi dan publik terdeteksi;
+  - smoke test service langsung: create/overlap periode, aktivasi, create posisi, validasi publikasi, create/duplikat/konflik penugasan, payload publik tanpa data sensitif, akhir penugasan, deaktivasi posisi, pendeta aktif tunggal, pergantian periode aktif, list riwayat;
+  - data smoke dibersihkan; database pengembangan kembali 0 user, 0 member, 0 periode, 0 penugasan, 0 pendeta, dan 6 posisi hasil seed.
+- Batas slice / belum dikerjakan:
+  - UI `/cms/organization`, `/cms/organization/positions`, `/cms/organization/periods`, `/cms/organization/pastors`, dan `/struktur-organisasi` belum dibuat;
+  - endpoint publik belum memakai cache berlapis; invalidasi tag `organization-public` sudah dipanggil tetapi halaman publik belum mengonsumsi tag tersebut;
+  - konflik kapasitas mengandalkan row lock service; trigger kapasitas database belum ditambahkan;
+  - data `pastor_assignments` memakai tambahan kolom `ended_reason` untuk menyimpan alasan berakhir dari API/UI, meskipun tidak tercantum di `data.md`.
+- Belum di-commit dan belum di-push; menunggu konfirmasi.
 
 ## 2026-12-02 — Families selesai (slice core)
 
@@ -45,7 +94,7 @@ Format: entri terbaru di atas.
   - UI `/cms/families` belum dibuat;
   - aturan data menyatakan keluarga `ACTIVE` wajib punya `HEAD` aktif, tetapi test integrasi TC-FAM-050/052 mengharapkan keluarga tetap aktif tanpa kepala setelah kepala meninggal/transfer. Trigger saat ini mengizinkan state itu hanya bila anggota kepala berstatus `DECEASED`/`TRANSFERRED`; perlu keputusan spec bila aturan ingin diperketat;
   - test TC-FAM-038 (aktivasi keluarga `INACTIVE` yang masih punya anggota) bertentangan dengan syarat deaktivasi yang mengharuskan tidak ada anggota aktif; endpoint activate sudah mendukung state tersebut bila data dibuat di luar alur normal.
-- Belum di-commit dan belum di-push; menunggu konfirmasi.
+- Sudah di-commit, di-push, dan merged ke `development` melalui PR #5 (`ef1c975`).
 
 ## 2026-12-02 — Members selesai (slice core)
 

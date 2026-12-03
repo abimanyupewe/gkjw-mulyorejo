@@ -8,11 +8,16 @@ import {
   organizationPositionSeedData,
   permissionSeedData,
   roleSeedData,
+  worshipCategorySeedData,
 } from "./data";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
 });
+
+function timeOnlyToUtc(value: string): Date {
+  return new Date(`1970-01-01T${value}:00.000Z`);
+}
 
 function splitPermissionCode(code: string): { module: string; action: string } {
   const separator = code.indexOf(".");
@@ -146,6 +151,27 @@ async function main(): Promise<void> {
         });
       }
 
+      for (const category of worshipCategorySeedData) {
+        await tx.worshipCategory.upsert({
+          where: { code: category.code },
+          create: {
+            code: category.code,
+            name: category.name,
+            description: category.description,
+            defaultDay: category.defaultDay,
+            defaultTime: timeOnlyToUtc(category.defaultTime),
+            sortOrder: category.sortOrder,
+          },
+          update: {
+            name: category.name,
+            description: category.description,
+            defaultDay: category.defaultDay,
+            defaultTime: timeOnlyToUtc(category.defaultTime),
+            sortOrder: category.sortOrder,
+          },
+        });
+      }
+
       for (const position of organizationPositionSeedData) {
         await tx.organizationPosition.upsert({
           where: { code: position.code },
@@ -173,7 +199,7 @@ async function main(): Promise<void> {
   );
 
   console.log(
-    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${ministryCategorySeedData.length} kategori komisi, ${organizationPositionSeedData.length} posisi organisasi.`,
+    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${ministryCategorySeedData.length} kategori komisi, ${worshipCategorySeedData.length} kategori ibadah, ${organizationPositionSeedData.length} posisi organisasi.`,
   );
 }
 

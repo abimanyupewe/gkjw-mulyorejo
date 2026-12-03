@@ -136,6 +136,57 @@ export const ministryCategorySeedData = [
   },
 ] as const;
 
+export const worshipCategorySeedData = [
+  {
+    code: "IBADAH_MINGGU",
+    name: "Ibadah Minggu",
+    description: "Ibadah umum hari Minggu.",
+    defaultDay: 7,
+    defaultTime: "07:00",
+    sortOrder: 10,
+  },
+  {
+    code: "IBADAH_PEMUDA",
+    name: "Ibadah Pemuda",
+    description: "Ibadah pemuda dan remaja.",
+    defaultDay: 6,
+    defaultTime: "17:00",
+    sortOrder: 20,
+  },
+  {
+    code: "IBADAH_ANAK",
+    name: "Ibadah Anak",
+    description: "Ibadah anak dan sekolah minggu.",
+    defaultDay: 7,
+    defaultTime: "09:00",
+    sortOrder: 30,
+  },
+  {
+    code: "IBADAH_KELUARGA",
+    name: "Ibadah Keluarga",
+    description: "Ibadah keluarga jemaat.",
+    defaultDay: 5,
+    defaultTime: "18:00",
+    sortOrder: 40,
+  },
+  {
+    code: "IBADAH_KAUM_BAPAK",
+    name: "Ibadah Kaum Bapak",
+    description: "Ibadah kaum bapak.",
+    defaultDay: 6,
+    defaultTime: "05:00",
+    sortOrder: 50,
+  },
+  {
+    code: "IBADAH_KAUM_PEREMPUAN",
+    name: "Ibadah Kaum Perempuan",
+    description: "Ibadah kaum perempuan.",
+    defaultDay: 4,
+    defaultTime: "17:00",
+    sortOrder: 60,
+  },
+] as const;
+
 export const organizationPositionSeedData = [
   {
     code: "KETUA_MAJELIS",

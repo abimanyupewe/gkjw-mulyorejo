@@ -146,20 +146,16 @@ Aturan hapus: tidak ada delete. Membuka kembali persyaratan mengosongkan `comple
 | `administration_id` | uuid | no | — | FK administrations, `RESTRICT` | Internal | |
 | `requirement_id` | uuid | yes | null | FK administration_requirements, `SET NULL` | Internal | |
 | `document_number` | varchar(50) | yes | null | unique bila tidak null | Confidential | |
-| `original_name` | varchar(255) | no | — | — | Confidential | |
-| `storage_key` | varchar(500) | no | — | unique | Confidential | Nama acak di bucket privat |
-| `mime_type` | varchar(100) | no | — | allowlist | Internal | |
-| `size_bytes` | integer | no | — | 1–10.485.760 | Internal | 10 MB |
-| `checksum_sha256` | char(64) | no | — | — | Internal | |
+| `drive_url` | varchar(1000) | no | — | HTTPS Google Drive/Docs | Confidential | Tautan berbagi berkas |
 | `uploaded_by` | uuid | no | — | FK users | Internal | |
 | `uploaded_at` | timestamptz | no | now() | — | Internal | |
 | `archived_at` | timestamptz | yes | null | — | Internal | |
 | `notes` | varchar(300) | yes | null | — | Internal | |
 
-Constraint: `ck_administration_document_size` (`size_bytes BETWEEN 1 AND 10485760`), `ck_administration_document_mime` (`mime_type IN ('application/pdf','image/jpeg','image/png')`).
+Constraint: `ck_administration_document_drive_url` (`drive_url` diawali `https://drive.google.com/`, `https://docs.google.com/`, atau `https://drive.usercontent.google.com/`).
 Index: `administration_documents(administration_id)`, `administration_documents(archived_at)`.
 
-Aturan hapus: tidak ada delete; arsip mengisi `archived_at`. Berkas fisik dihapus hanya lewat kebijakan retensi.
+Aturan hapus: tidak ada delete; arsip mengisi `archived_at`. Berkas tetap berada di Google Drive dan dikelola pemiliknya.
 
 ### administration_histories
 
@@ -214,8 +210,8 @@ Constraint: `unique(member_id)`, `unique(administration_id) WHERE administration
 5. `members.markDeceased` dipanggil dalam transaksi yang sama dengan insert `death_confirmations`; kegagalan salah satu membatalkan keduanya.
 6. Nomor administrasi hanya terisi pada transisi ke `ISSUED`.
 7. Administrasi `ISSUED`/`ARCHIVED` tidak dapat diubah; koreksi lewat administrasi baru.
-8. Dokumen hanya dapat diunggah saat `DRAFT`.
-9. Dokumen tidak pernah diakses langsung dari bucket; selalu signed URL 5 menit.
+8. Tautan dokumen hanya dapat ditambahkan saat `DRAFT`.
+9. Dokumen disimpan di Google Drive; sistem tidak menyimpan berkas dan tidak menerbitkan signed URL.
 10. `administration_histories` append-only.
 11. `subject_name` adalah snapshot, bukan referensi.
 12. Menghapus anggota ditolak (`RESTRICT`) selama masih menjadi subjek administrasi.
@@ -236,7 +232,6 @@ Constraint: `unique(member_id)`, `unique(administration_id) WHERE administration
 | Jenis dan nama persyaratan | Public | `administration.read` |
 | Administrasi dan nomor | Confidential | `administration.read` |
 | Subjek dan peserta | Confidential | `administration.read` |
-| Dokumen dan metadata berkas | Confidential | `administration.read`; unduh lewat signed URL |
+| Tautan dan metadata dokumen | Confidential | `administration.read`; tautan Drive dibuka langsung |
 | Riwayat workflow dan alasan penolakan | Confidential | `administration.read` |
 | Konfirmasi kematian | Confidential | `administration.read` + `members.read` |
-| Checksum dan storage key | Internal | tidak pernah dikirim ke klien |

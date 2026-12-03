@@ -1,8 +1,68 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-events` (dari `development` yang sudah menerima merge worship).
+Branch aktif: `feature/backend-administration` (dari `development` yang sudah menerima merge events).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-03 — Administration selesai (slice core)
+
+- Schema administrasi ditambahkan ke `prisma/schema.prisma`: enum `administration_status`, `administration_participant_role`, `administration_action`; model `AdministrationType`, `AdministrationRequirement`, `Administration`, `AdministrationParticipant`, `AdministrationSubmission`, `AdministrationDocument`, `AdministrationHistory`; relasi ke `Member`, `User`, dan `DeathConfirmation`.
+- Migration manual `20261203150000_add_administration` dibuat dan diterapkan ke Neon:
+  - tabel jenis, persyaratan, administrasi, peserta, submission, dokumen, riwayat; kolom tambahan `death_confirmations` (`confirmed_by_name`, `confirmed_by_relation`, `confirmed_at`, `status_applied_at`);
+  - constraint format kode, nama, tanggal kejadian/pencatatan, alasan penolakan, snapshot persyaratan, nomor dokumen, dan status historis;
+  - unique nomor administrasi, nomor dokumen, kode jenis/persyaratan, peserta per peran, submission per kode, satu dokumen per submission, dan satu konfirmasi kematian per administrasi;
+  - sequence global `administration_number_seq` untuk nomor `001/TYPE/ROMAN/YEAR`;
+  - trigger larangan hapus jenis/persyaratan/administrasi/dokumen, riwayat append-only, serta view `v_administration_list`, `v_administration_detail`, `v_administration_workflow_stats`, dan `v_death_confirmations`.
+- Seed jenis administrasi ditambahkan: `BAPTIS`, `SIDI`, `PERNIKAHAN`, `KEMATIAN`, `PINDAH_MASUK`, `PINDAH_KELUAR`, `SURAT_KETERANGAN`. Seed dijalankan ulang: 7 jenis administrasi.
+- Modul `src/modules/administration` dibuat:
+  - schema Zod jenis, persyaratan, daftar, create/update, peserta, penyelesaian persyaratan, workflow, issue/archive/reopen, dokumen, data historis, dan konfirmasi kematian;
+  - service lengkap dengan rate limit 300/menit baca, 60/menit mutasi, 20/menit tambah tautan dokumen;
+  - serializer internal yang hanya mengembalikan metadata dokumen yang aman.
+- Aturan yang diterapkan:
+  - jenis anggota wajib `subjectMemberId` dan anggota harus `ACTIVE`; nama subjek disimpan sebagai snapshot;
+  - kode jenis immutable setelah dipakai; jenis hanya dapat dinonaktifkan bila tidak ada administrasi aktif;
+  - `recordedDate` tidak boleh sebelum `eventDate` atau melewati hari ini;
+  - submission disalin dari persyaratan aktif saat administrasi dibuat; perubahan persyaratan tidak berlaku surut;
+  - penyelesaian wajib dokumen bila `requiresDocument`; dokumen harus milik administrasi yang sama;
+  - submit memblokir persyaratan wajib yang belum lengkap; verifikasi dan persetujuan tidak boleh oleh pembuat; persetujuan juga tidak boleh oleh pemverifikasi;
+  - penolakan wajib alasan 10–300 karakter; reopen hanya dari `REJECTED`;
+  - issue hanya dari `APPROVED`, sekali saja, memakai sequence global dan bulan WIB;
+  - arsip hanya dari `ISSUED`; semua mutasi `DRAFT` memakai `expectedUpdatedAt` bila dikirim;
+  - data historis langsung `ARCHIVED`, wajib tanggal lampau, dan nomor lama dapat dipertahankan;
+  - konfirmasi kematian memakai `members.markDeceased` dalam transaksi yang sama, menutup keluarga/komisi, dan tidak dapat dibatalkan.
+- Route API dibuat:
+  - `GET/POST /api/v1/administration/types`;
+  - `PATCH /api/v1/administration/types/[id]`;
+  - `POST /api/v1/administration/types/[id]/deactivate`;
+  - `POST /api/v1/administration/types/[id]/requirements`;
+  - `PATCH /api/v1/administration/types/[id]/requirements/[requirementId]`;
+  - `GET/POST /api/v1/administrations`;
+  - `GET/PATCH /api/v1/administrations/[id]`;
+  - `POST /api/v1/administrations/historical`;
+  - `POST /api/v1/administrations/[id]/participants`;
+  - `DELETE /api/v1/administrations/[id]/participants/[participantId]`;
+  - `PATCH /api/v1/administrations/[id]/requirements/[submissionId]`;
+  - `POST /api/v1/administrations/[id]/submit|verify|approve|reject|issue|archive|reopen`;
+  - `GET /api/v1/administrations/[id]/histories`;
+  - `POST /api/v1/administrations/[id]/documents`;
+  - `GET /api/v1/administrations/[id]/documents/[documentId]/download`;
+  - `POST /api/v1/administrations/[id]/documents/[documentId]/archive`;
+  - `POST /api/v1/administration/death-confirmations`.
+- Dokumen memakai tautan Google Drive: `POST /documents` menerima JSON `driveUrl` (HTTPS `drive.google.com`, `docs.google.com`, atau `drive.usercontent.google.com`), maksimal 20 dokumen aktif, dan `GET /download` mengembalikan tautan tersimpan. Tidak ada penyimpanan berkas lokal maupun Cloudinary. Migration `20261203160000_administration_drive_links` menambah `drive_url`, constraint domain Google Drive, menghapus kolom berkas lama, dan memperbarui view `v_administration_detail`.
+- Audit diperluas: seluruh aksi administrasi, tambah tautan/arsip dokumen, data historis, dan `DEATH_CONFIRMED`; metadata allowlist ditambah field administrasi yang aman.
+- Unit test schema administrasi ditambahkan. `npm test` lolos: 16 file, 109 test.
+- Verifikasi:
+  - `npm run lint`, `npm run typecheck`, dan `npm run build` lolos; 23 route administrasi terdeteksi;
+  - `npx prisma migrate status` up to date; seed berhasil;
+  - smoke test service langsung: create `SURAT_KETERANGAN` dengan persyaratan wajib dokumen, tambah tautan Google Drive, lengkapi persyaratan, submit, verify oleh aktor berbeda, approve oleh aktor ketiga, issue nomor `NNN/SURAT_KETERANGAN/XII/2026`, buka tautan dokumen, arsip dokumen, arsip administrasi, list/detail/riwayat; seluruh data smoke, audit, dan user sudah dibersihkan;
+  - database pengembangan kembali tanpa data administrasi.
+- Batas slice / keputusan yang belum final:
+  - UI `/cms/administration` dan halaman publik terkait belum dibuat;
+  - dokumen bergantung pada izin berbagi Google Drive; tautan harus dapat diakses pengguna yang berwenang dan pemilik berkas bertanggung jawab atas retensi;
+  - notifikasi status administrasi belum dikirim karena domain `notifications` belum ada;
+  - import data historis tidak menyalin persyaratan (sesuai sifat arsip);
+  - belum ada test integrasi HTTP/service dengan database nyata di Vitest.
+- Belum di-commit dan belum di-push; menunggu konfirmasi.
 
 ## 2026-12-03 — Events selesai (slice core)
 

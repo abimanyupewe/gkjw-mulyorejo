@@ -36,8 +36,8 @@
 | ID | FR | Skenario | Precondition | Langkah | Expected | Priority |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | TC-ADM-020 | FR-ADM-003 | Tandai selesai tanpa dokumen | Persyaratan tanpa dokumen | Centang | Tersimpan selesai | P1 |
-| TC-ADM-021 | FR-ADM-003 | Butuh dokumen tanpa unggah | Persyaratan butuh dokumen | Centang | 422 `ADM_REQUIREMENT_DOCUMENT_REQUIRED` | P1 |
-| TC-ADM-022 | FR-ADM-003 | Selesai dengan dokumen | Dokumen sudah diunggah | Centang + pilih dokumen | Tersimpan | P1 |
+| TC-ADM-021 | FR-ADM-003 | Butuh dokumen tanpa tautan | Persyaratan butuh dokumen | Centang | 422 `ADM_REQUIREMENT_DOCUMENT_REQUIRED` | P1 |
+| TC-ADM-022 | FR-ADM-003 | Selesai dengan dokumen | Dokumen sudah ditautkan | Centang + pilih dokumen | Tersimpan | P1 |
 | TC-ADM-023 | FR-ADM-003 | Dokumen administrasi lain | Dokumen milik adm lain | Lampirkan | 422 `ADM_DOCUMENT_MISMATCH` | P2 |
 | TC-ADM-024 | FR-ADM-003 | Buka kembali | Persyaratan selesai | Centang ulang | `is_completed` false, audit tercatat | P2 |
 | TC-ADM-025 | FR-ADM-003 | Ubah setelah verified | `VERIFIED` | Buka kembali | 409 `ADM_RECORD_LOCKED` | P1 |
@@ -74,17 +74,17 @@
 | TC-ADM-051 | FR-ADM-005 | Nomor unik paralel | Dua admin menerbitkan bersamaan | Kirim paralel | Dua nomor berbeda | P1 |
 | TC-ADM-052 | FR-ADM-005 | Nomor tidak dipakai ulang | Transaksi issue gagal setelah sequence | Issue ulang | Nomor baru, gap boleh | P2 |
 | TC-ADM-053 | FR-ADM-005 | Jenis tanpa nomor | `requiresNumber = false` | Issue | `administrationNumber` null, status `ISSUED` | P2 |
-| TC-ADM-054 | FR-ADM-005 | Unggah PDF | `DRAFT` | POST multipart 2 MB | Metadata tersimpan, berkas di bucket privat | P1 |
-| TC-ADM-055 | FR-ADM-005 | Tipe tidak diizinkan | `DRAFT` | Unggah `.exe` | 422 `ADM_DOCUMENT_TYPE_NOT_ALLOWED` | P1 |
-| TC-ADM-056 | FR-ADM-005 | Ukuran > 10 MB | `DRAFT` | Unggah 11 MB | 422 `ADM_DOCUMENT_TOO_LARGE` | P1 |
-| TC-ADM-057 | FR-ADM-005 | Magic bytes salah | `DRAFT` | Unggah `.pdf` berisi teks | 422 `ADM_DOCUMENT_INVALID_CONTENT` | P1 |
-| TC-ADM-058 | FR-ADM-005 | Unggah setelah submit | `SUBMITTED` | POST dokumen | 409 `ADM_RECORD_LOCKED` | P2 |
-| TC-ADM-059 | FR-ADM-005 | Unduh signed URL | Dokumen ada | GET download | URL 5 menit, `attachment`, `nosniff` | P1 |
-| TC-ADM-060 | FR-ADM-005 | Akses langsung bucket | — | Buka storage key tanpa signed URL | 403 dari storage | P1 |
+| TC-ADM-054 | FR-ADM-005 | Tambah tautan Drive | `DRAFT` | POST JSON `driveUrl` valid | Metadata tersimpan, tautan dikembalikan | P1 |
+| TC-ADM-055 | FR-ADM-005 | Domain selain Drive | `DRAFT` | POST `driveUrl` `example.com` | 422 `VALIDATION_ERROR` | P1 |
+| TC-ADM-056 | FR-ADM-005 | Tautan bukan HTTPS | `DRAFT` | POST `http://drive.google.com/...` | 422 `VALIDATION_ERROR` | P1 |
+| TC-ADM-057 | FR-ADM-005 | URL tidak valid | `DRAFT` | POST `driveUrl` teks biasa | 422 `VALIDATION_ERROR` | P1 |
+| TC-ADM-058 | FR-ADM-005 | Tambah tautan setelah submit | `SUBMITTED` | POST dokumen | 409 `ADM_RECORD_LOCKED` | P2 |
+| TC-ADM-059 | FR-ADM-005 | Buka tautan dokumen | Dokumen ada | GET download | `{url, provider:"google_drive"}` | P1 |
+| TC-ADM-060 | FR-ADM-005 | Akses tanpa sesi | — | GET download tanpa sesi | 401 | P1 |
 | TC-ADM-061 | FR-ADM-005 | Arsipkan dokumen sebelum terbit | `DRAFT` | POST archive | 409 `ADM_DOCUMENT_NOT_ARCHIVABLE` | P2 |
 | TC-ADM-062 | FR-ADM-005 | Arsipkan dokumen setelah terbit | `ISSUED` | POST archive | `archived_at` terisi, metadata tetap | P2 |
-| TC-ADM-063 | FR-ADM-005 | Nomor dokumen duplikat | Nomor dokumen dipakai | Unggah dengan nomor sama | 409 `ADM_DOCUMENT_NUMBER_DUPLICATE` | P2 |
-| TC-ADM-064 | FR-ADM-005 | Maksimal 20 dokumen | 20 dokumen aktif | Unggah ke-21 | Ditolak validasi | P3 |
+| TC-ADM-063 | FR-ADM-005 | Nomor dokumen duplikat | Nomor dokumen dipakai | Tambah tautan dengan nomor sama | 409 `ADM_DOCUMENT_NUMBER_DUPLICATE` | P2 |
+| TC-ADM-064 | FR-ADM-005 | Maksimal 20 dokumen | 20 dokumen aktif | Tambah tautan ke-21 | Ditolak validasi | P3 |
 
 ## 6. Data historis dan kematian
 
@@ -113,7 +113,7 @@
 | TC-ADM-091 | FR-ADM-002 | Buat administrasi tanpa izin | Login pendeta | POST /administrations | 403 | P1 |
 | TC-ADM-092 | FR-ADM-004 | Verifikasi tanpa izin | Login pelayan_duka | POST verify | 403 | P1 |
 | TC-ADM-093 | FR-ADM-004 | Setujui tanpa izin | Login sekretaris | POST approve | 403 | P1 |
-| TC-ADM-094 | FR-ADM-005 | Unggah tanpa izin | Login pendeta | POST documents | 403 | P1 |
+| TC-ADM-094 | FR-ADM-005 | Tambah tautan tanpa izin | Login pendeta | POST documents | 403 | P1 |
 | TC-ADM-095 | FR-ADM-002 | Baca tanpa izin | Login bendahara_umum | GET /administrations | 403 | P2 |
 | TC-ADM-096 | FR-ADM-004 | Audit append-only | — | Coba PATCH/DELETE histories | Tidak ada endpoint, 405/404 | P2 |
 | TC-ADM-097 | FR-ADM-004 | Riwayat penolakan tetap ada | Tolak lalu reopen | GET histories | Aksi `REJECTED` dan `REOPENED` tetap tampil | P2 |

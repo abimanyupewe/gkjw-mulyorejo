@@ -167,6 +167,50 @@ enum EventParticipantStatus {
   @@map("event_participant_status")
 }
 
+enum AdministrationStatus {
+  DRAFT
+  SUBMITTED
+  VERIFIED
+  APPROVED
+  ISSUED
+  ARCHIVED
+  REJECTED
+
+  @@map("administration_status")
+}
+
+enum AdministrationParticipantRole {
+  SPOUSE
+  CHILD
+  PARENT
+  WITNESS
+  OTHER
+
+  @@map("administration_participant_role")
+}
+
+enum AdministrationAction {
+  CREATED
+  UPDATED
+  SUBMITTED
+  VERIFIED
+  APPROVED
+  REJECTED
+  ISSUED
+  ARCHIVED
+  REOPENED
+  REQUIREMENT_COMPLETED
+  REQUIREMENT_REOPENED
+  PARTICIPANT_ADDED
+  PARTICIPANT_REMOVED
+  DOCUMENT_UPLOADED
+  DOCUMENT_ARCHIVED
+  HISTORICAL_IMPORTED
+  DEATH_CONFIRMED
+
+  @@map("administration_action")
+}
+
 model User {
   id                 String     @id @default(uuid(7)) @db.Uuid
   username           String     @unique @db.VarChar(20)
@@ -218,6 +262,13 @@ model User {
   eventsUpdated                  Event[]                    @relation("EventUpdatedBy")
   eventRegistrationsUpdated      EventRegistration[]        @relation("EventRegistrationUpdatedBy")
   eventParticipantsCreated       EventParticipant[]         @relation("EventParticipantCreatedBy")
+  administrationsCreated         Administration[]           @relation("AdministrationCreatedBy")
+  administrationsUpdated         Administration[]           @relation("AdministrationUpdatedBy")
+  administrationsVerified        Administration[]           @relation("AdministrationVerifiedBy")
+  administrationsApproved        Administration[]           @relation("AdministrationApprovedBy")
+  administrationsIssued          Administration[]           @relation("AdministrationIssuedBy")
+  administrationDocuments        AdministrationDocument[]   @relation("AdministrationDocumentUploadedBy")
+  administrationHistories        AdministrationHistory[]    @relation("AdministrationHistoryActor")
 
   @@index([status])
   @@index([fullName])
@@ -411,20 +462,22 @@ model Member {
   createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  category                MemberCategory           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  createdByUser           User                     @relation("MemberCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
-  updatedByUser           User?                    @relation("MemberUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
-  contacts                MemberContact[]
-  statusHistories         MemberStatusHistory[]
-  transfers               ChurchTransfer[]
-  deathConfirmation       DeathConfirmation?
-  familyMemberships       FamilyMember[]
-  headedFamilies          Family[]                 @relation("FamilyHead")
-  organizationAssignments OrganizationAssignment[]
-  pastorAssignments       PastorAssignment[]
-  ministryMemberships     MinistryMembership[]
-  worshipOfficers         WorshipOfficer[]
-  eventParticipants       EventParticipant[]
+  category                   MemberCategory              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdByUser              User                        @relation("MemberCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser              User?                       @relation("MemberUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  contacts                   MemberContact[]
+  statusHistories            MemberStatusHistory[]
+  transfers                  ChurchTransfer[]
+  deathConfirmation          DeathConfirmation?
+  familyMemberships          FamilyMember[]
+  headedFamilies             Family[]                    @relation("FamilyHead")
+  organizationAssignments    OrganizationAssignment[]
+  pastorAssignments          PastorAssignment[]
+  ministryMemberships        MinistryMembership[]
+  worshipOfficers            WorshipOfficer[]
+  eventParticipants          EventParticipant[]
+  administrations            Administration[]            @relation("AdministrationSubject")
+  administrationParticipants AdministrationParticipant[]
 
   @@index([status])
   @@index([categoryId])
@@ -486,20 +539,26 @@ model ChurchTransfer {
 }
 
 model DeathConfirmation {
-  id               String   @id @default(uuid(7)) @db.Uuid
-  memberId         String   @unique @map("member_id") @db.Uuid
-  deathDate        DateTime @map("death_date") @db.Date
-  deathPlace       String?  @map("death_place") @db.VarChar(150)
-  cause            String?  @db.VarChar(150)
-  documentNumber   String?  @map("document_number") @db.VarChar(50)
-  notes            String?  @db.VarChar(500)
-  confirmedBy      String   @map("confirmed_by") @db.Uuid
-  administrationId String?  @map("administration_id") @db.Uuid
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  memberId            String   @unique @map("member_id") @db.Uuid
+  administrationId    String?  @unique @map("administration_id") @db.Uuid
+  deathDate           DateTime @map("death_date") @db.Date
+  deathPlace          String?  @map("death_place") @db.VarChar(150)
+  cause               String?  @db.VarChar(150)
+  documentNumber      String?  @map("document_number") @db.VarChar(50)
+  confirmedByName     String   @map("confirmed_by_name") @db.VarChar(100)
+  confirmedByRelation String?  @map("confirmed_by_relation") @db.VarChar(100)
+  confirmedBy         String   @map("confirmed_by") @db.Uuid
+  confirmedAt         DateTime @default(now()) @map("confirmed_at") @db.Timestamptz(6)
+  statusAppliedAt     DateTime @default(now()) @map("status_applied_at") @db.Timestamptz(6)
+  notes               String?  @db.VarChar(500)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  member          Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  confirmedByUser User   @relation("DeathConfirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict)
+  member          Member          @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  administration  Administration? @relation(fields: [administrationId], references: [id], onDelete: SetNull)
+  confirmedByUser User            @relation("DeathConfirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict)
 
+  @@index([administrationId])
   @@map("death_confirmations")
 }
 
@@ -993,6 +1052,175 @@ model EventParticipant {
   @@index([memberId])
   @@index([externalEmail])
   @@map("event_participants")
+}
+
+model AdministrationType {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  code           String   @unique @db.VarChar(30)
+  name           String   @db.VarChar(100)
+  description    String?  @db.VarChar(500)
+  requiresNumber Boolean  @default(true) @map("requires_number")
+  isActive       Boolean  @default(true) @map("is_active")
+  sortOrder      Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  requirements    AdministrationRequirement[]
+  administrations Administration[]
+
+  @@index([isActive, sortOrder])
+  @@map("administration_types")
+}
+
+model AdministrationRequirement {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  typeId           String   @map("type_id") @db.Uuid
+  code             String   @db.VarChar(30)
+  name             String   @db.VarChar(150)
+  description      String?  @db.VarChar(500)
+  isMandatory      Boolean  @default(true) @map("is_mandatory")
+  requiresDocument Boolean  @default(false) @map("requires_document")
+  isActive         Boolean  @default(true) @map("is_active")
+  sortOrder        Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  type        AdministrationType         @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  submissions AdministrationSubmission[]
+  documents   AdministrationDocument[]
+
+  @@unique([typeId, code])
+  @@unique([id, typeId])
+  @@index([typeId, isActive, sortOrder])
+  @@map("administration_requirements")
+}
+
+model Administration {
+  id                   String               @id @default(uuid(7)) @db.Uuid
+  typeId               String               @map("type_id") @db.Uuid
+  administrationNumber String?              @unique @map("administration_number") @db.VarChar(50)
+  subjectMemberId      String?              @map("subject_member_id") @db.Uuid
+  subjectName          String               @map("subject_name") @db.VarChar(100)
+  eventDate            DateTime             @map("event_date") @db.Date
+  recordedDate         DateTime             @map("recorded_date") @db.Date
+  isHistorical         Boolean              @default(false) @map("is_historical")
+  status               AdministrationStatus @default(DRAFT)
+  notes                String?              @db.VarChar(1000)
+  rejectionReason      String?              @map("rejection_reason") @db.VarChar(300)
+  submittedAt          DateTime?            @map("submitted_at") @db.Timestamptz(6)
+  verifiedAt           DateTime?            @map("verified_at") @db.Timestamptz(6)
+  verifiedBy           String?              @map("verified_by") @db.Uuid
+  approvedAt           DateTime?            @map("approved_at") @db.Timestamptz(6)
+  approvedBy           String?              @map("approved_by") @db.Uuid
+  issuedAt             DateTime?            @map("issued_at") @db.Timestamptz(6)
+  issuedBy             String?              @map("issued_by") @db.Uuid
+  archivedAt           DateTime?            @map("archived_at") @db.Timestamptz(6)
+  createdBy            String               @map("created_by") @db.Uuid
+  updatedBy            String?              @map("updated_by") @db.Uuid
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  type              AdministrationType          @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  subjectMember     Member?                     @relation("AdministrationSubject", fields: [subjectMemberId], references: [id], onDelete: Restrict)
+  createdByUser     User                        @relation("AdministrationCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser     User?                       @relation("AdministrationUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  verifiedByUser    User?                       @relation("AdministrationVerifiedBy", fields: [verifiedBy], references: [id], onDelete: Restrict)
+  approvedByUser    User?                       @relation("AdministrationApprovedBy", fields: [approvedBy], references: [id], onDelete: Restrict)
+  issuedByUser      User?                       @relation("AdministrationIssuedBy", fields: [issuedBy], references: [id], onDelete: Restrict)
+  participants      AdministrationParticipant[]
+  submissions       AdministrationSubmission[]
+  documents         AdministrationDocument[]
+  histories         AdministrationHistory[]
+  deathConfirmation DeathConfirmation?
+
+  @@index([status, eventDate(sort: Desc)])
+  @@index([typeId])
+  @@index([subjectMemberId])
+  @@index([administrationNumber])
+  @@index([recordedDate(sort: Desc)])
+  @@map("administrations")
+}
+
+model AdministrationParticipant {
+  id               String                        @id @default(uuid(7)) @db.Uuid
+  administrationId String                        @map("administration_id") @db.Uuid
+  memberId         String?                       @map("member_id") @db.Uuid
+  name             String                        @db.VarChar(100)
+  role             AdministrationParticipantRole
+  notes            String?                       @db.VarChar(300)
+  createdAt        DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  administration Administration @relation(fields: [administrationId], references: [id], onDelete: Cascade)
+  member         Member?        @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([administrationId, memberId, role])
+  @@index([administrationId])
+  @@index([memberId])
+  @@map("administration_participants")
+}
+
+model AdministrationSubmission {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  administrationId String    @map("administration_id") @db.Uuid
+  requirementId    String?   @map("requirement_id") @db.Uuid
+  requirementCode  String    @map("requirement_code") @db.VarChar(30)
+  requirementName  String    @map("requirement_name") @db.VarChar(150)
+  isMandatory      Boolean   @map("is_mandatory")
+  requiresDocument Boolean   @map("requires_document")
+  isCompleted      Boolean   @default(false) @map("is_completed")
+  documentId       String?   @unique @map("document_id") @db.Uuid
+  notes            String?   @db.VarChar(300)
+  completedAt      DateTime? @map("completed_at") @db.Timestamptz(6)
+  completedBy      String?   @map("completed_by") @db.Uuid
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  administration Administration             @relation(fields: [administrationId], references: [id], onDelete: Cascade)
+  requirement    AdministrationRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  document       AdministrationDocument?    @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@unique([administrationId, requirementCode])
+  @@index([administrationId])
+  @@index([requirementId])
+  @@map("administration_submissions")
+}
+
+model AdministrationDocument {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  administrationId String    @map("administration_id") @db.Uuid
+  requirementId    String?   @map("requirement_id") @db.Uuid
+  documentNumber   String?   @unique @map("document_number") @db.VarChar(50)
+  driveUrl         String    @map("drive_url") @db.VarChar(1000)
+  uploadedBy       String    @map("uploaded_by") @db.Uuid
+  uploadedAt       DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz(6)
+  notes            String?   @db.VarChar(300)
+
+  administration Administration             @relation(fields: [administrationId], references: [id], onDelete: Restrict)
+  requirement    AdministrationRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  uploadedByUser User                       @relation("AdministrationDocumentUploadedBy", fields: [uploadedBy], references: [id], onDelete: Restrict)
+  submission     AdministrationSubmission?
+
+  @@index([administrationId])
+  @@index([archivedAt])
+  @@map("administration_documents")
+}
+
+model AdministrationHistory {
+  id               String                @id @default(uuid(7)) @db.Uuid
+  administrationId String                @map("administration_id") @db.Uuid
+  action           AdministrationAction
+  fromStatus       AdministrationStatus? @map("from_status")
+  toStatus         AdministrationStatus? @map("to_status")
+  actorId          String?               @map("actor_id") @db.Uuid
+  notes            String?               @db.VarChar(500)
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  administration Administration @relation(fields: [administrationId], references: [id], onDelete: Cascade)
+  actor          User?          @relation("AdministrationHistoryActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([administrationId, createdAt(sort: Desc)])
+  @@index([actorId])
+  @@map("administration_histories")
 }
 
 model AuditLog {

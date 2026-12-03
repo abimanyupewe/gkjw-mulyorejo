@@ -2,7 +2,7 @@
 
 Administrasi gerejawi: jenis, persyaratan, pencatatan, verifikasi, persetujuan, penerbitan nomor, dokumen, data historis, dan konfirmasi kematian.
 
-**Versi:** 0.1 · **Status:** Draft · **Domain:** `src/modules/administration` · **Terakhir diperbarui:** 2026-11-27
+**Versi:** 0.1 · **Status:** Draft · **Domain:** `src/modules/administration` · **Terakhir diperbarui:** 2026-12-03
 
 ## 1. Ringkasan
 
@@ -12,7 +12,7 @@ Batas domain:
 
 - Data anggota dimiliki domain `members`. Domain ini menyimpan `subject_member_id` dan snapshot nama.
 - Konfirmasi kematian memicu perubahan status anggota melalui use case `members.markDeceased`; penutupan keluarga dan komisi dilakukan domain `members` dalam transaksi yang sama.
-- Berkas dokumen disimpan di object storage privat; domain ini menyimpan metadata dan signed URL diterbitkan saat unduh.
+- Berkas dokumen disimpan di Google Drive; domain ini hanya menyimpan tautan dan metadata.
 - Notifikasi status administrasi dikirim melalui domain `notifications`.
 - Keuangan administrasi (biaya surat) tidak termasuk MVP.
 
@@ -21,7 +21,7 @@ Batas domain:
 | Aksi | Permission | Role bawaan |
 | :--- | :--- | :--- |
 | Melihat administrasi dan riwayat | `administration.read` | admin_gereja, pendeta, ketua_majelis, sekretaris, pelayan_duka |
-| Membuat administrasi, mengunggah dokumen, memperbaiki yang ditolak | `administration.create` | admin_gereja, sekretaris, pelayan_duka |
+| Membuat administrasi, menambahkan tautan dokumen, memperbaiki yang ditolak | `administration.create` | admin_gereja, sekretaris, pelayan_duka |
 | Memverifikasi kelengkapan | `administration.verify` | admin_gereja, sekretaris |
 | Menyetujui | `administration.approve` | admin_gereja, pendeta |
 | Menerbitkan nomor, mengarsipkan dokumen | `administration.issue` | admin_gereja, sekretaris |
@@ -168,7 +168,7 @@ Aturan pemisahan tugas:
 
 1. Pada detail administrasi `DRAFT`, pelaku membuka tab "Persyaratan".
 2. Sistem menampilkan seluruh persyaratan yang disalin dari jenis: nama, wajib/tidak, butuh dokumen, status selesai, dokumen.
-3. Pelaku menandai persyaratan selesai, mengunggah dokumen bila diperlukan, dan menambahkan catatan.
+3. Pelaku menandai persyaratan selesai, menambahkan tautan Google Drive bila diperlukan, dan menambahkan catatan.
 4. Sistem mencatat `ADMINISTRATION_REQUIREMENT_COMPLETED` atau `ADMINISTRATION_REQUIREMENT_REOPENED`.
 
 **Alur alternatif:**
@@ -186,7 +186,7 @@ Aturan pemisahan tugas:
 | Field | Tipe | Wajib | Aturan | Pesan error |
 | :--- | :--- | :--- | :--- | :--- |
 | `isCompleted` | boolean | ya | — | — |
-| `documentId` | uuid | kondisional | wajib bila `requiresDocument` | `Dokumen pendukung wajib diunggah.` |
+| `documentId` | uuid | kondisional | wajib bila `requiresDocument` | `Dokumen pendukung wajib ditautkan.` |
 | `notes` | string | tidak | maks 300 | `Catatan maksimal 300 karakter.` |
 
 **Aturan bisnis:** kelengkapan submit dihitung dari seluruh persyaratan `is_mandatory = true` yang `is_completed = false`; bila ada, submit ditolak dengan daftar persyaratan yang kurang.
@@ -271,15 +271,15 @@ Aturan pemisahan tugas:
 
 ### FR-ADM-005 — Administration Document and Number
 
-**Aktor:** admin_gereja, sekretaris, pelayan_duka · **Permission:** `administration.create` (unggah), `administration.issue` (arsip) · **Priority:** Must
+**Aktor:** admin_gereja, sekretaris, pelayan_duka · **Permission:** `administration.create` (tambah tautan), `administration.issue` (arsip) · **Priority:** Must
 
 **Alur utama (dokumen):**
 
-1. Pada tab "Dokumen", pelaku mengunggah berkas.
-2. Sistem memvalidasi tipe MIME, ukuran, dan magic bytes.
-3. Sistem menyimpan berkas ke object storage privat dengan nama acak.
-4. Sistem menyimpan metadata: nama asli, tipe, ukuran, checksum, nomor dokumen (opsional), pengunggah.
-5. Pelaku dapat mengunduh melalui signed URL berumur pendek; pelaku dapat mengarsipkan dokumen.
+1. Pelaku menyimpan berkas di Google Drive dan menyalin tautan berbagi.
+2. Pada tab "Dokumen", pelaku menempelkan tautan Drive, nomor dokumen (opsional), dan catatan.
+3. Sistem memvalidasi tautan HTTPS dari domain Google Drive/Google Docs.
+4. Sistem menyimpan metadata: tautan, nomor dokumen, pengunggah.
+5. Pelaku dapat membuka tautan Drive; pelaku dapat mengarsipkan dokumen.
 6. Sistem mencatat `ADMINISTRATION_DOCUMENT_UPLOADED` dan `ADMINISTRATION_DOCUMENT_ARCHIVED`.
 
 **Alur utama (nomor):**
@@ -293,32 +293,30 @@ Aturan pemisahan tugas:
 
 | Kondisi | Perilaku sistem |
 | :--- | :--- |
-| Tipe berkas tidak diizinkan | HTTP 422 `ADM_DOCUMENT_TYPE_NOT_ALLOWED` |
-| Ukuran > 10 MB | HTTP 422 `ADM_DOCUMENT_TOO_LARGE` |
-| Magic bytes tidak cocok dengan MIME | HTTP 422 `ADM_DOCUMENT_INVALID_CONTENT` |
-| Nama file kosong | HTTP 422 `VALIDATION_ERROR` |
-| Unggah setelah `SUBMITTED` | HTTP 409 `ADM_RECORD_LOCKED`; dokumen hanya saat `DRAFT` |
+| Tautan kosong atau bukan URL valid | HTTP 422 `VALIDATION_ERROR` |
+| Tautan bukan HTTPS Google Drive/Google Docs | HTTP 422 `VALIDATION_ERROR` |
+| Menambah tautan setelah `SUBMITTED` | HTTP 409 `ADM_RECORD_LOCKED`; dokumen hanya saat `DRAFT` |
 | Mengarsipkan dokumen saat administrasi belum `ISSUED` | HTTP 409 `ADM_DOCUMENT_NOT_ARCHIVABLE` |
 | Menghapus dokumen | Tidak tersedia; gunakan arsip |
 | Nomor dokumen duplikat | HTTP 409 `ADM_DOCUMENT_NUMBER_DUPLICATE` |
 | Nomor administrasi duplikat (race) | Transaksi gagal, dicoba ulang sekali, lalu 409 `ADM_NUMBER_CONFLICT` |
 
-**Validasi unggahan:**
+**Validasi tautan:**
 
 | Aturan | Nilai |
 | :--- | :--- |
-| MIME diizinkan | `application/pdf`, `image/jpeg`, `image/png` |
-| Ukuran maksimum | 10 MB |
+| Domain diizinkan | `drive.google.com`, `docs.google.com`, `drive.usercontent.google.com` |
+| Skema | HTTPS |
+| Panjang maksimum | 1.000 karakter |
 | Jumlah dokumen per administrasi | maks 20 |
-| Nama file tersimpan | UUID + ekstensi sesuai MIME, bukan nama pengguna |
-| Akses | signed URL 5 menit, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` |
-| Malware scanning | tidak dilakukan (DEC-012), risiko diterima di ADR-012 |
+| Akses | tautan Drive dibuka langsung; tidak ada signed URL |
+| Malware scanning | tidak dilakukan; berkas dikelola Google Drive |
 
 **Validasi metadata dokumen:**
 
 | Field | Tipe | Wajib | Aturan | Pesan error |
 | :--- | :--- | :--- | :--- | :--- |
-| `file` | binary | ya | allowlist, ≤ 10 MB | `Berkas tidak diizinkan.` / `Ukuran berkas maksimal 10 MB.` |
+| `driveUrl` | string | ya | HTTPS Google Drive/Docs, maks 1.000 | `Link Google Drive tidak valid.` |
 | `documentNumber` | string | tidak | maks 50, unik bila diisi | `Nomor dokumen maksimal 50 karakter.` / `Nomor dokumen sudah dipakai.` |
 | `notes` | string | tidak | maks 300 | `Catatan maksimal 300 karakter.` |
 
@@ -331,9 +329,9 @@ Aturan pemisahan tugas:
 
 **Acceptance criteria:**
 
-- Given berkas PDF 2 MB, When diunggah, Then metadata tersimpan dan signed URL dapat diunduh.
-- Given `.exe`, Then 422.
-- Given PDF palsu berekstensi `.pdf`, Then 422 magic bytes.
+- Given tautan Google Drive valid, When ditambahkan, Then metadata tersimpan dan tautan dapat dikembalikan.
+- Given tautan dari domain selain Google Drive, Then 422 `VALIDATION_ERROR`.
+- Given tautan Google Drive tanpa HTTPS, Then 422 `VALIDATION_ERROR`.
 - Given dua penerbitan paralel, Then nomor berbeda dan unik.
 - Given dokumen diarsipkan, Then tidak tampil sebagai dokumen aktif tetapi metadata tetap.
 
@@ -452,7 +450,7 @@ Aturan pemisahan tugas:
 | `ADM_EVENT_DATE_INVALID` | 422 | Tanggal kejadian tidak valid. |
 | `ADM_RECORDED_BEFORE_EVENT` | 422 | Tanggal pencatatan tidak boleh sebelum tanggal kejadian. |
 | `ADM_PARTICIPANT_DUPLICATE` | 409 | Peserta dengan peran ini sudah tercatat. |
-| `ADM_REQUIREMENT_DOCUMENT_REQUIRED` | 422 | Dokumen pendukung wajib diunggah. |
+| `ADM_REQUIREMENT_DOCUMENT_REQUIRED` | 422 | Dokumen pendukung wajib ditautkan. |
 | `ADM_DOCUMENT_MISMATCH` | 422 | Dokumen bukan milik administrasi ini. |
 | `ADM_REQUIREMENTS_INCOMPLETE` | 422 | Persyaratan wajib belum lengkap. |
 | `ADM_INVALID_TRANSITION` | 409 | Perubahan status tidak diizinkan. |
@@ -460,9 +458,6 @@ Aturan pemisahan tugas:
 | `ADM_SELF_APPROVE` | 403 | Penyetuju harus berbeda dari pembuat dan pemverifikasi. |
 | `ADM_REJECT_REASON_REQUIRED` | 422 | Alasan penolakan wajib diisi. |
 | `ADM_ALREADY_ISSUED` | 409 | Administrasi sudah diterbitkan. |
-| `ADM_DOCUMENT_TYPE_NOT_ALLOWED` | 422 | Tipe berkas tidak diizinkan. |
-| `ADM_DOCUMENT_TOO_LARGE` | 422 | Ukuran berkas maksimal 10 MB. |
-| `ADM_DOCUMENT_INVALID_CONTENT` | 422 | Isi berkas tidak sesuai tipe yang dinyatakan. |
 | `ADM_DOCUMENT_NOT_ARCHIVABLE` | 409 | Dokumen hanya dapat diarsipkan setelah administrasi diterbitkan. |
 | `ADM_DOCUMENT_NUMBER_DUPLICATE` | 409 | Nomor dokumen sudah dipakai. |
 | `ADM_NUMBER_CONFLICT` | 409 | Nomor administrasi bentrok, coba lagi. |

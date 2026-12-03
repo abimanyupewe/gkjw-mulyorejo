@@ -3,6 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { env } from "../../src/lib/env";
 import {
+  administrationTypeSeedData,
   memberCategorySeedData,
   ministryCategorySeedData,
   organizationPositionSeedData,
@@ -134,6 +135,25 @@ async function main(): Promise<void> {
         });
       }
 
+      for (const type of administrationTypeSeedData) {
+        await tx.administrationType.upsert({
+          where: { code: type.code },
+          create: {
+            code: type.code,
+            name: type.name,
+            description: type.description,
+            requiresNumber: type.requiresNumber,
+            sortOrder: type.sortOrder,
+          },
+          update: {
+            name: type.name,
+            description: type.description,
+            requiresNumber: type.requiresNumber,
+            sortOrder: type.sortOrder,
+          },
+        });
+      }
+
       for (const category of ministryCategorySeedData) {
         await tx.ministryCategory.upsert({
           where: { code: category.code },
@@ -199,7 +219,7 @@ async function main(): Promise<void> {
   );
 
   console.log(
-    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${ministryCategorySeedData.length} kategori komisi, ${worshipCategorySeedData.length} kategori ibadah, ${organizationPositionSeedData.length} posisi organisasi.`,
+    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${administrationTypeSeedData.length} jenis administrasi, ${ministryCategorySeedData.length} kategori komisi, ${worshipCategorySeedData.length} kategori ibadah, ${organizationPositionSeedData.length} posisi organisasi.`,
   );
 }
 

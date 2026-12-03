@@ -113,7 +113,7 @@ Tab:
 | Ringkasan | Data administrasi, subjek, tanggal, catatan, status |
 | Persyaratan | Daftar submission dengan checkbox, dokumen, catatan |
 | Peserta | Daftar peserta + tambah/hapus saat `DRAFT` |
-| Dokumen | Daftar dokumen + unggah + unduh + arsip |
+| Dokumen | Daftar dokumen + tambah tautan + buka + arsip |
 | Riwayat | Timeline workflow |
 
 Banner:
@@ -129,13 +129,13 @@ Daftar kartu per persyaratan:
 
 - Nama, badge "Wajib"/"Opsional", badge "Butuh dokumen".
 - Checkbox "Selesai" (disabled bila bukan `DRAFT`).
-- Bila butuh dokumen: tautan dokumen aktif atau tombol "Unggah Dokumen".
+- Bila butuh dokumen: tautan dokumen aktif atau tombol "Tambah Tautan".
 - Catatan singkat.
 - Waktu dan pelaku penyelesaian.
 
 Aturan:
 
-- Checkbox tidak aktif bila `requiresDocument` dan belum ada dokumen; tampilkan tooltip "Unggah dokumen terlebih dahulu."
+- Checkbox tidak aktif bila `requiresDocument` dan belum ada dokumen; tampilkan tooltip "Tambahkan tautan dokumen terlebih dahulu."
 - Menandai selesai langsung menyimpan; tidak perlu tombol simpan terpisah.
 - Membuka kembali meminta konfirmasi.
 
@@ -143,7 +143,7 @@ Pesan:
 
 | Kondisi | Pesan |
 | :--- | :--- |
-| Butuh dokumen | `Dokumen pendukung wajib diunggah.` |
+| Butuh dokumen | `Dokumen pendukung wajib ditautkan.` |
 | Terkunci | `Persyaratan tidak dapat diubah pada status ini.` |
 | Dokumen milik administrasi lain | `Dokumen bukan milik administrasi ini.` |
 
@@ -163,29 +163,26 @@ Pesan: peserta ganda, nama kosong, administrasi terkunci.
 
 ## 7. Tab dokumen
 
-Grid/list dokumen: ikon tipe, nama asli, nomor dokumen, ukuran, waktu unggah, pengunggah, status arsip.
+Grid/list dokumen: ikon tautan, nomor dokumen, domain tautan, waktu ditambahkan, pengunggah, status arsip.
 
-Aksi: "Unduh" (signed URL), "Arsipkan" (bila `ISSUED`), "Lampirkan ke persyaratan" (saat `DRAFT`).
+Aksi: "Buka tautan" (tab baru), "Arsipkan" (bila `ISSUED`), "Lampirkan ke persyaratan" (saat `DRAFT`).
 
-Dialog unggah:
+Dialog tambah tautan:
 
-1. Dropzone dengan teks "PDF, JPG, atau PNG. Maksimal 10 MB."
+1. Field "Link Google Drive" dengan placeholder `https://drive.google.com/...`.
 2. Nomor dokumen (opsional).
 3. Persyaratan terkait (opsional).
 4. Catatan.
-5. Progress bar.
-6. Tombol "Unggah".
+5. Tombol "Tambahkan".
 
 Pesan:
 
 | Kondisi | Pesan |
 | :--- | :--- |
-| Tipe salah | `Tipe berkas tidak diizinkan. Gunakan PDF, JPG, atau PNG.` |
-| Terlalu besar | `Ukuran berkas maksimal 10 MB.` |
-| Isi tidak cocok | `Isi berkas tidak sesuai tipe yang dinyatakan.` |
-| Gagal unggah | `Unggah gagal. Coba lagi.` |
+| Link kosong | `Link Google Drive wajib diisi.` |
+| Bukan tautan Google Drive/Docs | `Gunakan tautan Google Drive atau Google Docs dengan HTTPS.` |
 | Nomor duplikat | `Nomor dokumen sudah dipakai.` |
-| Terkunci | `Dokumen hanya dapat diunggah saat administrasi berstatus Draf.` |
+| Terkunci | `Dokumen hanya dapat ditambahkan saat administrasi berstatus Draf.` |
 
 ## 8. Dialog workflow
 
@@ -291,5 +288,5 @@ Pesan:
 - "Submission" — gunakan "Persyaratan".
 - "Issue" — gunakan "Terbitkan".
 - Menampilkan nomor dokumen atau isi dokumen di daftar umum tanpa permission.
-- Menampilkan tautan unduhan permanen; selalu signed URL.
+- Menampilkan tautan Drive kepada pengguna tanpa permission `administration.read`.
 - Menyebut status `ARCHIVED` sebagai "dihapus".

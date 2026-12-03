@@ -97,6 +97,63 @@ export const memberCategorySeedData = [
   },
 ] as const;
 
+export const organizationPositionSeedData = [
+  {
+    code: "KETUA_MAJELIS",
+    name: "Ketua Majelis",
+    description: "Pimpinan majelis jemaat.",
+    level: "MAJELIS",
+    maxHolders: 1,
+    isPublic: true,
+    sortOrder: 10,
+  },
+  {
+    code: "WAKIL_KETUA_MAJELIS",
+    name: "Wakil Ketua Majelis",
+    description: "Pendamping ketua majelis.",
+    level: "MAJELIS",
+    maxHolders: 1,
+    isPublic: true,
+    sortOrder: 20,
+  },
+  {
+    code: "SEKRETARIS",
+    name: "Sekretaris",
+    description: "Pengelola administrasi dan catatan jemaat.",
+    level: "MAJELIS",
+    maxHolders: 1,
+    isPublic: true,
+    sortOrder: 30,
+  },
+  {
+    code: "BENDAHARA",
+    name: "Bendahara",
+    description: "Pengelola keuangan jemaat.",
+    level: "MAJELIS",
+    maxHolders: 1,
+    isPublic: true,
+    sortOrder: 40,
+  },
+  {
+    code: "ANGGOTA_MAJELIS",
+    name: "Anggota Majelis",
+    description: "Anggota majelis jemaat.",
+    level: "MAJELIS",
+    maxHolders: 10,
+    isPublic: true,
+    sortOrder: 50,
+  },
+  {
+    code: "PENDETA_JEMAAT",
+    name: "Pendeta Jemaat",
+    description: "Pendeta yang melayani jemaat.",
+    level: "PELAYANAN",
+    maxHolders: 1,
+    isPublic: true,
+    sortOrder: 60,
+  },
+] as const;
+
 export const permissionSeedData = [
   {
     code: "users.read",

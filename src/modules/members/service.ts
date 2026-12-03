@@ -13,6 +13,11 @@ import {
   closeActiveMembershipForMember,
   type FamilyClosure,
 } from "@/modules/families/service";
+import {
+  closeMemberMemberships,
+  invalidatePublicCache as invalidateMinistriesPublicCache,
+  type MinistryClosure,
+} from "@/modules/ministries/service";
 import type { AuthSession } from "@/modules/auth/types";
 import {
   dateOnlyToUtc,
@@ -926,6 +931,7 @@ export async function changeMemberStatus(
     );
 
     const familyClosures: FamilyClosure[] = [];
+    const ministryClosures: MinistryClosure[] = [];
 
     try {
       await prisma.$transaction(async (tx) => {
@@ -939,6 +945,15 @@ export async function changeMemberStatus(
         if (closure) {
           familyClosures.push(closure);
         }
+
+        ministryClosures.push(
+          ...(await closeMemberMemberships(tx, {
+            memberId: id,
+            effectiveDate: input.effectiveDate,
+            reason: input.reason,
+            actorId: actor.user.id,
+          })),
+        );
 
         await createDeathConfirmation(tx, {
           memberId: id,
@@ -997,6 +1012,54 @@ export async function changeMemberStatus(
       });
     }
 
+    for (const ministryClosure of ministryClosures) {
+      for (const assignment of ministryClosure.assignments) {
+        await recordAuditBestEffort({
+          requestId,
+          actor: actorContext(actor),
+          action: "MINISTRY_ASSIGNMENT_ENDED",
+          module: "ministries",
+          entityType: "ministry_assignment",
+          entityId: assignment.id,
+          description: "Mengakhiri jabatan komisi karena anggota meninggal",
+          metadata: {
+            ministryId: ministryClosure.ministryId,
+            ministryCode: ministryClosure.ministryCode,
+            ministryName: ministryClosure.ministryName,
+            membershipId: ministryClosure.membershipId,
+            positionId: assignment.positionId,
+            positionName: assignment.positionName,
+            memberId: ministryClosure.memberId,
+            reason: ministryClosure.reason,
+            endDate: ministryClosure.leftAt,
+          },
+          changes: [
+            { fieldName: "isActive", oldValue: true, newValue: false },
+            { fieldName: "endDate", newValue: ministryClosure.leftAt },
+          ],
+        });
+      }
+
+      await recordAuditBestEffort({
+        requestId,
+        actor: actorContext(actor),
+        action: "MINISTRY_MEMBER_REMOVED",
+        module: "ministries",
+        entityType: "ministry_membership",
+        entityId: ministryClosure.membershipId,
+        description: "Menutup keanggotaan komisi karena anggota meninggal",
+        metadata: {
+          ministryId: ministryClosure.ministryId,
+          ministryCode: ministryClosure.ministryCode,
+          ministryName: ministryClosure.ministryName,
+          membershipId: ministryClosure.membershipId,
+          memberId: ministryClosure.memberId,
+          reason: ministryClosure.reason,
+        },
+        changes: [{ fieldName: "leftAt", newValue: ministryClosure.leftAt }],
+      });
+    }
+
     await recordAuditBestEffort({
       requestId,
       actor: actorContext(actor),
@@ -1022,6 +1085,10 @@ export async function changeMemberStatus(
       description: "Mengonfirmasi kematian anggota",
       metadata: { statusTo: "DECEASED", reason: input.reason },
     });
+
+    if (ministryClosures.length > 0) {
+      invalidateMinistriesPublicCache();
+    }
 
     return getMember(actor, id);
   }
@@ -1171,6 +1238,7 @@ export async function createTransfer(
 
   const nextStatus: MemberStatus = input.direction === "OUT" ? "TRANSFERRED" : "ACTIVE";
   const familyClosures: FamilyClosure[] = [];
+  const ministryClosures: MinistryClosure[] = [];
 
   try {
     const transfer = await prisma.$transaction(async (tx) => {
@@ -1197,6 +1265,15 @@ export async function createTransfer(
         if (closure) {
           familyClosures.push(closure);
         }
+
+        ministryClosures.push(
+          ...(await closeMemberMemberships(tx, {
+            memberId: id,
+            effectiveDate: input.transferDate,
+            reason: transferReason(input.direction, input.churchName),
+            actorId: actor.user.id,
+          })),
+        );
       }
 
       await tx.member.update({
@@ -1261,6 +1338,58 @@ export async function createTransfer(
         },
         changes: [{ fieldName: "leftAt", newValue: familyClosure.leftAt }],
       });
+    }
+
+    for (const ministryClosure of ministryClosures) {
+      for (const assignment of ministryClosure.assignments) {
+        await recordAuditBestEffort({
+          requestId,
+          actor: actorContext(actor),
+          action: "MINISTRY_ASSIGNMENT_ENDED",
+          module: "ministries",
+          entityType: "ministry_assignment",
+          entityId: assignment.id,
+          description: "Mengakhiri jabatan komisi karena anggota transfer keluar",
+          metadata: {
+            ministryId: ministryClosure.ministryId,
+            ministryCode: ministryClosure.ministryCode,
+            ministryName: ministryClosure.ministryName,
+            membershipId: ministryClosure.membershipId,
+            positionId: assignment.positionId,
+            positionName: assignment.positionName,
+            memberId: ministryClosure.memberId,
+            reason: ministryClosure.reason,
+            endDate: ministryClosure.leftAt,
+          },
+          changes: [
+            { fieldName: "isActive", oldValue: true, newValue: false },
+            { fieldName: "endDate", newValue: ministryClosure.leftAt },
+          ],
+        });
+      }
+
+      await recordAuditBestEffort({
+        requestId,
+        actor: actorContext(actor),
+        action: "MINISTRY_MEMBER_REMOVED",
+        module: "ministries",
+        entityType: "ministry_membership",
+        entityId: ministryClosure.membershipId,
+        description: "Menutup keanggotaan komisi karena anggota transfer keluar",
+        metadata: {
+          ministryId: ministryClosure.ministryId,
+          ministryCode: ministryClosure.ministryCode,
+          ministryName: ministryClosure.ministryName,
+          membershipId: ministryClosure.membershipId,
+          memberId: ministryClosure.memberId,
+          reason: ministryClosure.reason,
+        },
+        changes: [{ fieldName: "leftAt", newValue: ministryClosure.leftAt }],
+      });
+    }
+
+    if (ministryClosures.length > 0) {
+      invalidateMinistriesPublicCache();
     }
 
     return {

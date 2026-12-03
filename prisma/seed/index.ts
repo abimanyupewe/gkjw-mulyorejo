@@ -4,6 +4,7 @@ import { PrismaClient } from "../../src/generated/prisma/client";
 import { env } from "../../src/lib/env";
 import {
   memberCategorySeedData,
+  ministryCategorySeedData,
   organizationPositionSeedData,
   permissionSeedData,
   roleSeedData,
@@ -128,6 +129,23 @@ async function main(): Promise<void> {
         });
       }
 
+      for (const category of ministryCategorySeedData) {
+        await tx.ministryCategory.upsert({
+          where: { code: category.code },
+          create: {
+            code: category.code,
+            name: category.name,
+            description: category.description,
+            sortOrder: category.sortOrder,
+          },
+          update: {
+            name: category.name,
+            description: category.description,
+            sortOrder: category.sortOrder,
+          },
+        });
+      }
+
       for (const position of organizationPositionSeedData) {
         await tx.organizationPosition.upsert({
           where: { code: position.code },
@@ -155,7 +173,7 @@ async function main(): Promise<void> {
   );
 
   console.log(
-    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${organizationPositionSeedData.length} posisi organisasi.`,
+    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${ministryCategorySeedData.length} kategori komisi, ${organizationPositionSeedData.length} posisi organisasi.`,
   );
 }
 

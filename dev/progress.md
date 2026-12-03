@@ -1,8 +1,63 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-organization` (dari `development` yang sudah menerima merge families).
+Branch aktif: `feature/backend-ministries` (dari `development` yang sudah menerima merge organization).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-03 — Ministries selesai (slice core)
+
+- Schema komisi ditambahkan ke `prisma/schema.prisma`: enum `ministry_status`; model `MinistryCategory`, `Ministry`, `MinistryPeriod`, `MinistryPosition`, `MinistryMembership`, `MinistryAssignment`; relasi ke `Member` dan `User`.
+- Migration manual `20261203090000_add_ministries` dibuat dan diterapkan ke Neon:
+  - constraint format kode, nama, tanggal, kapasitas jabatan, tanggal keanggotaan/penugasan, serta status penugasan;
+  - partial unique index `ux_ministry_period_active`, `ux_ministry_membership_active`, `ux_ministry_assignment_member_active`;
+  - composite foreign key periode/keanggotaan/posisi agar jabatan dan keanggotaan tidak dapat lintas komisi;
+  - trigger larangan hapus seluruh tabel komisi dan perubahan identitas keanggotaan;
+  - trigger keanggotaan harus berada di dalam periode dan anggota harus `ACTIVE` saat dibuat;
+  - trigger penugasan harus berada di dalam periode dan keanggotaan aktif;
+  - view `v_ministry_list`, `v_ministry_members_active`, dan `v_ministry_public`.
+- Seed kategori komisi ditambahkan di `prisma/seed/data.ts`: `ANAK`, `PEMUDA`, `DEWASA`, `MUSIK`, `DIAKONIA`, `UMUM`. Seed dijalankan ulang: 12 role, 94 permission, 3 kategori anggota, 6 kategori komisi, 6 posisi organisasi.
+- Modul `src/modules/ministries` dibuat:
+  - schema Zod kategori, komisi, periode, jabatan, keanggotaan, penugasan, filter, dan detail;
+  - service kategori, komisi, siklus periode, jabatan, keanggotaan, penugasan, detail, dan endpoint publik;
+  - serializer kategori/komisi/periode/jabatan/keanggotaan/penugasan/publik;
+  - rate limit 300/menit baca, 60/menit mutasi, 100/menit publik.
+- Aturan yang diterapkan:
+  - komisi nonaktif tidak dapat menerima anggota, periode, jabatan, atau penugasan baru;
+  - satu anggota hanya boleh punya satu keanggotaan aktif per komisi, tetapi boleh mengikuti beberapa komisi;
+  - satu anggota hanya boleh punya satu penugasan aktif per komisi; kapasitas jabatan dihitung per periode dan dikunci dengan `SELECT ... FOR UPDATE`;
+  - periode tumpang tindih ditolak dalam transaksi dengan row lock komisi;
+  - aktivasi periode lain hanya menonaktifkan periode lama bila `deactivateCurrent=true`;
+  - kode komisi immutable setelah ada anggota; kode kategori selalu immutable setelah dibuat;
+  - penonaktifan komisi ditolak bila masih ada anggota aktif atau periode aktif;
+  - status anggota `DECEASED` dan transfer keluar menutup keanggotaan serta penugasan komisi dalam transaksi yang sama, lalu mencatat audit dan invalidasi tag publik.
+- Route API dibuat:
+  - `GET/POST /api/v1/ministries/categories`;
+  - `PATCH /api/v1/ministries/categories/[id]`;
+  - `GET/POST /api/v1/ministries`;
+  - `GET/PATCH /api/v1/ministries/[id]`;
+  - `POST /api/v1/ministries/[id]/activate|deactivate`;
+  - `GET/POST /api/v1/ministries/[id]/periods`;
+  - `POST /api/v1/ministries/[id]/periods/[periodId]/activate`;
+  - `GET/POST /api/v1/ministries/[id]/positions`;
+  - `PATCH /api/v1/ministries/[id]/positions/[positionId]`;
+  - `POST /api/v1/ministries/[id]/members`;
+  - `POST /api/v1/ministries/[id]/members/[membershipId]/remove`;
+  - `POST /api/v1/ministries/[id]/assignments`;
+  - `POST /api/v1/ministries/[id]/assignments/[assignmentId]/end`;
+  - `GET /api/v1/public/ministries`.
+- Audit diperluas: `MINISTRY_CATEGORY_CREATED`, `MINISTRY_CATEGORY_UPDATED`, `MINISTRY_CATEGORY_DEACTIVATED`, `MINISTRY_CREATED`, `MINISTRY_UPDATED`, `MINISTRY_DEACTIVATED`, `MINISTRY_PERIOD_CREATED`, `MINISTRY_PERIOD_ACTIVATED`, `MINISTRY_POSITION_CREATED`, `MINISTRY_POSITION_UPDATED`, `MINISTRY_MEMBER_ADDED`, `MINISTRY_MEMBER_REMOVED`, `MINISTRY_ASSIGNMENT_CREATED`, `MINISTRY_ASSIGNMENT_ENDED`; metadata allowlist ditambah field komisi yang aman.
+- Unit test schema ministries ditambahkan. `npm test` lolos: 13 file, 62 test.
+- Verifikasi:
+  - `npm run lint`, `npx tsc --noEmit`, dan `npm run build` lolos; seluruh route ministries dan publik terdeteksi;
+  - smoke test service langsung: kategori/komisi/periode/jabatan/keanggotaan/penugasan, detail periode aktif, endpoint publik, penolakan keluar anggota yang masih menjabat, penolakan deaktivasi dengan periode aktif, serta siklus aktivasi/nonaktivasi komisi;
+  - data smoke, audit smoke, user/member sementara dibersihkan; database pengembangan kembali 0 komisi, 6 kategori seed, 0 periode, 0 keanggotaan, 0 penugasan.
+- Batas slice / keputusan yang belum final:
+  - UI `/cms/ministries`, `/cms/ministries/categories`, dan `/komisi` belum dibuat;
+  - endpoint publik sudah memanggil `revalidateTag('ministries-public')`, tetapi pembacaan publik belum memakai cache berlapis;
+  - `data.md` menyebut jabatan default `KETUA`/`SEKRETARIS`/`ANGGOTA` saat komisi dibuat, tetapi `api.md` dan `ui.md` menunjukkan jabatan dibuat manual (contoh `KETUA`); implementasi memilih pembuatan manual agar tidak bentrok;
+  - tabel `ministry_memberships` memakai kolom tambahan `notes` untuk menampung input API/UI yang tidak tercantum di `data.md`;
+  - penguncian kapasitas hanya di service; trigger kapasitas database belum ditambahkan.
+- Belum di-commit dan belum di-push; menunggu konfirmasi.
 
 ## 2026-12-03 — Organization selesai (slice core)
 

@@ -97,6 +97,45 @@ export const memberCategorySeedData = [
   },
 ] as const;
 
+export const ministryCategorySeedData = [
+  {
+    code: "ANAK",
+    name: "Anak",
+    description: "Pelayanan anak dan sekolah minggu.",
+    sortOrder: 10,
+  },
+  {
+    code: "PEMUDA",
+    name: "Pemuda",
+    description: "Pelayanan pemuda dan remaja.",
+    sortOrder: 20,
+  },
+  {
+    code: "DEWASA",
+    name: "Dewasa",
+    description: "Pelayanan anggota dewasa.",
+    sortOrder: 30,
+  },
+  {
+    code: "MUSIK",
+    name: "Musik",
+    description: "Pelayanan musik dan pujian.",
+    sortOrder: 40,
+  },
+  {
+    code: "DIAKONIA",
+    name: "Diakonia",
+    description: "Pelayanan diakonia dan kasih.",
+    sortOrder: 50,
+  },
+  {
+    code: "UMUM",
+    name: "Umum",
+    description: "Pelayanan komisi umum.",
+    sortOrder: 60,
+  },
+] as const;
+
 export const organizationPositionSeedData = [
   {
     code: "KETUA_MAJELIS",

@@ -138,6 +138,35 @@ enum WorshipOfficerRole {
   @@map("worship_officer_role")
 }
 
+enum EventCategory {
+  IBADAH
+  PELAYANAN
+  PENDIDIKAN
+  SOSIAL
+  LAINNYA
+
+  @@map("event_category")
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  COMPLETED
+  CANCELLED
+
+  @@map("event_status")
+}
+
+enum EventParticipantStatus {
+  REGISTERED
+  CONFIRMED
+  CANCELLED
+  ATTENDED
+  NO_SHOW
+
+  @@map("event_participant_status")
+}
+
 model User {
   id                 String     @id @default(uuid(7)) @db.Uuid
   username           String     @unique @db.VarChar(20)
@@ -185,6 +214,10 @@ model User {
   scheduleRevisions              ScheduleRevision[]         @relation("ScheduleRevisionActor")
   worshipAttendanceRecorded      WorshipAttendanceSummary[] @relation("WorshipAttendanceRecordedBy")
   worshipAttendanceUpdated       WorshipAttendanceSummary[] @relation("WorshipAttendanceUpdatedBy")
+  eventsCreated                  Event[]                    @relation("EventCreatedBy")
+  eventsUpdated                  Event[]                    @relation("EventUpdatedBy")
+  eventRegistrationsUpdated      EventRegistration[]        @relation("EventRegistrationUpdatedBy")
+  eventParticipantsCreated       EventParticipant[]         @relation("EventParticipantCreatedBy")
 
   @@index([status])
   @@index([fullName])
@@ -391,6 +424,7 @@ model Member {
   pastorAssignments       PastorAssignment[]
   ministryMemberships     MinistryMembership[]
   worshipOfficers         WorshipOfficer[]
+  eventParticipants       EventParticipant[]
 
   @@index([status])
   @@index([categoryId])
@@ -860,6 +894,105 @@ model WorshipAttendanceSummary {
 
   @@index([recordedAt])
   @@map("worship_attendance_summaries")
+}
+
+model Event {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  title             String        @db.VarChar(150)
+  slug              String        @unique @db.VarChar(160)
+  category          EventCategory
+  description       String?       @db.Text
+  coverImageUrl     String?       @map("cover_image_url") @db.VarChar(500)
+  isPublic          Boolean       @default(true) @map("is_public")
+  status            EventStatus   @default(DRAFT)
+  cancelReason      String?       @map("cancel_reason") @db.VarChar(200)
+  firstScheduleDate DateTime?     @map("first_schedule_date") @db.Date
+  lastScheduleDate  DateTime?     @map("last_schedule_date") @db.Date
+  publishedAt       DateTime?     @map("published_at") @db.Timestamptz(6)
+  completedAt       DateTime?     @map("completed_at") @db.Timestamptz(6)
+  createdBy         String        @map("created_by") @db.Uuid
+  updatedBy         String?       @map("updated_by") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdByUser User               @relation("EventCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser User?              @relation("EventUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  schedules     EventSchedule[]
+  registration  EventRegistration?
+  participants  EventParticipant[]
+
+  @@index([status, firstScheduleDate])
+  @@index([isPublic, status])
+  @@index([category])
+  @@index([lastScheduleDate])
+  @@map("events")
+}
+
+model EventSchedule {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  eventId      String   @map("event_id") @db.Uuid
+  title        String?  @db.VarChar(100)
+  scheduleDate DateTime @map("schedule_date") @db.Date
+  startTime    DateTime @map("start_time") @db.Time(0)
+  endTime      DateTime @map("end_time") @db.Time(0)
+  location     String   @db.VarChar(200)
+  notes        String?  @db.VarChar(500)
+  sortOrder    Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, scheduleDate, startTime], map: "ux_event_schedule_slot")
+  @@index([eventId, scheduleDate, startTime])
+  @@map("event_schedules")
+}
+
+model EventRegistration {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  eventId   String    @unique @map("event_id") @db.Uuid
+  opensAt   DateTime  @map("opens_at") @db.Timestamptz(6)
+  closesAt  DateTime  @map("closes_at") @db.Timestamptz(6)
+  quota     Int?
+  isOpen    Boolean   @default(false) @map("is_open")
+  openedAt  DateTime? @map("opened_at") @db.Timestamptz(6)
+  closedAt  DateTime? @map("closed_at") @db.Timestamptz(6)
+  updatedBy String?   @map("updated_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event         Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  updatedByUser User? @relation("EventRegistrationUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+
+  @@index([isOpen, closesAt])
+  @@map("event_registrations")
+}
+
+model EventParticipant {
+  id             String                 @id @default(uuid(7)) @db.Uuid
+  eventId        String                 @map("event_id") @db.Uuid
+  memberId       String?                @map("member_id") @db.Uuid
+  displayName    String                 @map("display_name") @db.VarChar(100)
+  externalEmail  String?                @map("external_email") @db.VarChar(150)
+  externalPhone  String?                @map("external_phone") @db.VarChar(20)
+  externalOrigin String?                @map("external_origin") @db.VarChar(100)
+  status         EventParticipantStatus @default(REGISTERED)
+  registeredAt   DateTime               @default(now()) @map("registered_at") @db.Timestamptz(6)
+  confirmedAt    DateTime?              @map("confirmed_at") @db.Timestamptz(6)
+  cancelledAt    DateTime?              @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason   String?                @map("cancel_reason") @db.VarChar(200)
+  notes          String?                @db.VarChar(500)
+  createdBy      String?                @map("created_by") @db.Uuid
+  updatedAt      DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event         Event   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  member        Member? @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  createdByUser User?   @relation("EventParticipantCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([eventId, status])
+  @@index([memberId])
+  @@index([externalEmail])
+  @@map("event_participants")
 }
 
 model AuditLog {

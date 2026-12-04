@@ -269,6 +269,28 @@ model User {
   administrationsIssued          Administration[]           @relation("AdministrationIssuedBy")
   administrationDocuments        AdministrationDocument[]   @relation("AdministrationDocumentUploadedBy")
   administrationHistories        AdministrationHistory[]    @relation("AdministrationHistoryActor")
+  financeCoaCreated              ChartOfAccount[]           @relation("FinanceCoaCreatedBy")
+  financeCoaUpdated              ChartOfAccount[]           @relation("FinanceCoaUpdatedBy")
+  financeAccountsCreated         FinancialAccount[]         @relation("FinanceAccountCreatedBy")
+  financeAccountsUpdated         FinancialAccount[]         @relation("FinanceAccountUpdatedBy")
+  financeCategoriesCreated       TransactionCategory[]      @relation("FinanceCategoryCreatedBy")
+  financeCategoriesUpdated       TransactionCategory[]      @relation("FinanceCategoryUpdatedBy")
+  financePeriodsClosed           FinancialPeriod[]          @relation("FinancePeriodClosedBy")
+  financePeriodsReopened         FinancialPeriod[]          @relation("FinancePeriodReopenedBy")
+  financeTransactionsCreated     FinancialTransaction[]     @relation("FinanceTransactionCreatedBy")
+  financeTransactionsVerified    FinancialTransaction[]     @relation("FinanceTransactionVerifiedBy")
+  financeTransactionsApproved    FinancialTransaction[]     @relation("FinanceTransactionApprovedBy")
+  financeTransactionsPosted      FinancialTransaction[]     @relation("FinanceTransactionPostedBy")
+  financeTransfersCreated        Transfer[]                 @relation("FinanceTransferCreatedBy")
+  financeTransfersVerified       Transfer[]                 @relation("FinanceTransferVerifiedBy")
+  financeTransfersApproved       Transfer[]                 @relation("FinanceTransferApprovedBy")
+  financeTransfersPosted         Transfer[]                 @relation("FinanceTransferPostedBy")
+  financeApprovals               TransactionApproval[]      @relation("FinanceApprovalActor")
+  financeJournalsPosted          Journal[]                  @relation("FinanceJournalPostedBy")
+  financeOpeningBalancesCreated  OpeningBalance[]           @relation("FinanceOpeningBalanceCreatedBy")
+  financeOpeningBalancesVerified OpeningBalance[]           @relation("FinanceOpeningBalanceVerifiedBy")
+  financeOpeningBalancesPosted   OpeningBalance[]           @relation("FinanceOpeningBalancePostedBy")
+  financeImportBatchesCreated    FinancialImportBatch[]     @relation("FinanceImportBatchCreatedBy")
 
   @@index([status])
   @@index([fullName])
@@ -738,13 +760,14 @@ model Ministry {
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  category      MinistryCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  createdByUser User                 @relation("MinistryCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
-  updatedByUser User?                @relation("MinistryUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
-  periods       MinistryPeriod[]
-  positions     MinistryPosition[]
-  memberships   MinistryMembership[]
-  assignments   MinistryAssignment[]
+  category          MinistryCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdByUser     User                 @relation("MinistryCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser     User?                @relation("MinistryUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  periods           MinistryPeriod[]
+  positions         MinistryPosition[]
+  memberships       MinistryMembership[]
+  assignments       MinistryAssignment[]
+  financialAccounts FinancialAccount[]
 
   @@index([status])
   @@index([categoryId])
@@ -1221,6 +1244,316 @@ model AdministrationHistory {
   @@index([administrationId, createdAt(sort: Desc)])
   @@index([actorId])
   @@map("administration_histories")
+}
+
+model ChartOfAccount {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  code          String   @unique @db.VarChar(20)
+  name          String   @db.VarChar(100)
+  accountType   String   @map("account_type") @db.VarChar(20)
+  normalBalance String   @map("normal_balance") @db.VarChar(10)
+  parentId      String?  @map("parent_id") @db.Uuid
+  isPostable    Boolean  @default(true) @map("is_postable")
+  isActive      Boolean  @default(true) @map("is_active")
+  isSystem      Boolean  @default(false) @map("is_system")
+  createdBy     String?  @map("created_by") @db.Uuid
+  updatedBy     String?  @map("updated_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent            ChartOfAccount?       @relation("CoaHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children          ChartOfAccount[]      @relation("CoaHierarchy")
+  createdByUser     User?                 @relation("FinanceCoaCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser     User?                 @relation("FinanceCoaUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  financialAccounts FinancialAccount[]
+  categories        TransactionCategory[]
+  journalLines      JournalLine[]
+
+  @@index([parentId])
+  @@index([accountType])
+  @@index([isActive])
+  @@map("chart_of_accounts")
+}
+
+model FinancialAccount {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  code              String   @unique @db.VarChar(20)
+  name              String   @db.VarChar(100)
+  ministryId        String?  @map("ministry_id") @db.Uuid
+  coaAccountId      String   @unique @map("coa_account_id") @db.Uuid
+  type              String   @db.VarChar(10)
+  bankName          String?  @map("bank_name") @db.VarChar(100)
+  bankAccountNumber String?  @map("bank_account_number") @db.VarChar(30)
+  isActive          Boolean  @default(true) @map("is_active")
+  createdBy         String?  @map("created_by") @db.Uuid
+  updatedBy         String?  @map("updated_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  ministry        Ministry?              @relation(fields: [ministryId], references: [id], onDelete: Restrict)
+  coaAccount      ChartOfAccount         @relation(fields: [coaAccountId], references: [id], onDelete: Restrict)
+  createdByUser   User?                  @relation("FinanceAccountCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser   User?                  @relation("FinanceAccountUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  transactions    FinancialTransaction[]
+  transfersFrom   Transfer[]             @relation("TransferFromAccount")
+  transfersTo     Transfer[]             @relation("TransferToAccount")
+  openingBalances OpeningBalance[]
+
+  @@index([ministryId])
+  @@index([isActive])
+  @@map("financial_accounts")
+}
+
+model TransactionCategory {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  code         String   @unique @db.VarChar(30)
+  name         String   @db.VarChar(100)
+  type         String   @db.VarChar(10)
+  coaAccountId String   @map("coa_account_id") @db.Uuid
+  isActive     Boolean  @default(true) @map("is_active")
+  sortOrder    Int      @default(0) @map("sort_order") @db.SmallInt
+  createdBy    String?  @map("created_by") @db.Uuid
+  updatedBy    String?  @map("updated_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  coaAccount    ChartOfAccount         @relation(fields: [coaAccountId], references: [id], onDelete: Restrict)
+  createdByUser User?                  @relation("FinanceCategoryCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser User?                  @relation("FinanceCategoryUpdatedBy", fields: [updatedBy], references: [id], onDelete: Restrict)
+  transactions  FinancialTransaction[]
+
+  @@map("transaction_categories")
+}
+
+model FinancialPeriod {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  periodYear   Int       @map("period_year") @db.SmallInt
+  periodMonth  Int       @map("period_month") @db.SmallInt
+  status       String    @default("OPEN") @db.VarChar(10)
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedBy     String?   @map("closed_by") @db.Uuid
+  reopenedAt   DateTime? @map("reopened_at") @db.Timestamptz(6)
+  reopenedBy   String?   @map("reopened_by") @db.Uuid
+  reopenReason String?   @map("reopen_reason") @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  closedByUser    User?            @relation("FinancePeriodClosedBy", fields: [closedBy], references: [id], onDelete: Restrict)
+  reopenedByUser  User?            @relation("FinancePeriodReopenedBy", fields: [reopenedBy], references: [id], onDelete: Restrict)
+  openingBalances OpeningBalance[]
+
+  @@unique([periodYear, periodMonth])
+  @@map("financial_periods")
+}
+
+model FinancialImportBatch {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  fileName       String    @map("file_name") @db.VarChar(255)
+  fileType       String    @map("file_type") @db.VarChar(10)
+  fileSize       Int       @map("file_size")
+  status         String    @default("PREVIEWED") @db.VarChar(20)
+  totalRows      Int       @default(0) @map("total_rows")
+  validRows      Int       @default(0) @map("valid_rows")
+  invalidRows    Int       @default(0) @map("invalid_rows")
+  previewPayload Json      @map("preview_payload") @db.JsonB
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  committedAt    DateTime? @map("committed_at") @db.Timestamptz(6)
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  createdByUser User                   @relation("FinanceImportBatchCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  transactions  FinancialTransaction[]
+
+  @@index([createdBy, createdAt(sort: Desc)])
+  @@index([status, expiresAt])
+  @@map("financial_import_batches")
+}
+
+model FinanceIdempotencyKey {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  actorId     String   @map("actor_id") @db.Uuid
+  key         String   @db.VarChar(128)
+  operation   String   @db.VarChar(50)
+  requestHash String   @map("request_hash") @db.VarChar(64)
+  resourceId  String   @map("resource_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@unique([actorId, key, operation])
+  @@index([expiresAt])
+  @@map("finance_idempotency_keys")
+}
+
+model Transfer {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  transferNumber String    @unique @map("transfer_number") @db.VarChar(20)
+  fromAccountId  String    @map("from_account_id") @db.Uuid
+  toAccountId    String    @map("to_account_id") @db.Uuid
+  transferDate   DateTime  @map("transfer_date") @db.Date
+  amount         BigInt    @db.BigInt
+  description    String    @db.VarChar(500)
+  status         String    @default("DRAFT") @db.VarChar(10)
+  lastReviewNote String?   @map("last_review_note") @db.VarChar(300)
+  submittedAt    DateTime? @map("submitted_at") @db.Timestamptz(6)
+  verifiedAt     DateTime? @map("verified_at") @db.Timestamptz(6)
+  verifiedBy     String?   @map("verified_by") @db.Uuid
+  approvedAt     DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedBy     String?   @map("approved_by") @db.Uuid
+  postedAt       DateTime? @map("posted_at") @db.Timestamptz(6)
+  postedBy       String?   @map("posted_by") @db.Uuid
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  fromAccount    FinancialAccount      @relation("TransferFromAccount", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  toAccount      FinancialAccount      @relation("TransferToAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
+  createdByUser  User                  @relation("FinanceTransferCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  verifiedByUser User?                 @relation("FinanceTransferVerifiedBy", fields: [verifiedBy], references: [id], onDelete: Restrict)
+  approvedByUser User?                 @relation("FinanceTransferApprovedBy", fields: [approvedBy], references: [id], onDelete: Restrict)
+  postedByUser   User?                 @relation("FinanceTransferPostedBy", fields: [postedBy], references: [id], onDelete: Restrict)
+  approvals      TransactionApproval[]
+
+  @@index([fromAccountId, transferDate(sort: Desc)])
+  @@index([toAccountId, transferDate(sort: Desc)])
+  @@index([status])
+  @@map("transfers")
+}
+
+model FinancialTransaction {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  transactionNumber String    @unique @map("transaction_number") @db.VarChar(20)
+  type              String    @db.VarChar(10)
+  kind              String    @default("NORMAL") @db.VarChar(10)
+  accountId         String    @map("account_id") @db.Uuid
+  categoryId        String    @map("category_id") @db.Uuid
+  transactionDate   DateTime  @map("transaction_date") @db.Date
+  amount            BigInt    @db.BigInt
+  description       String    @db.VarChar(500)
+  externalReference String?   @map("external_reference") @db.VarChar(100)
+  notes             String?   @db.VarChar(500)
+  status            String    @default("DRAFT") @db.VarChar(10)
+  correctionOfId    String?   @map("correction_of_id") @db.Uuid
+  importBatchId     String?   @map("import_batch_id") @db.Uuid
+  lastReviewNote    String?   @map("last_review_note") @db.VarChar(300)
+  submittedAt       DateTime? @map("submitted_at") @db.Timestamptz(6)
+  verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(6)
+  verifiedBy        String?   @map("verified_by") @db.Uuid
+  approvedAt        DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedBy        String?   @map("approved_by") @db.Uuid
+  postedAt          DateTime? @map("posted_at") @db.Timestamptz(6)
+  postedBy          String?   @map("posted_by") @db.Uuid
+  createdBy         String    @map("created_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  account        FinancialAccount       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category       TransactionCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  correctionOf   FinancialTransaction?  @relation("TransactionCorrection", fields: [correctionOfId], references: [id], onDelete: Restrict)
+  corrections    FinancialTransaction[] @relation("TransactionCorrection")
+  importBatch    FinancialImportBatch?  @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
+  createdByUser  User                   @relation("FinanceTransactionCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  verifiedByUser User?                  @relation("FinanceTransactionVerifiedBy", fields: [verifiedBy], references: [id], onDelete: Restrict)
+  approvedByUser User?                  @relation("FinanceTransactionApprovedBy", fields: [approvedBy], references: [id], onDelete: Restrict)
+  postedByUser   User?                  @relation("FinanceTransactionPostedBy", fields: [postedBy], references: [id], onDelete: Restrict)
+  approvals      TransactionApproval[]
+
+  @@unique([accountId, externalReference])
+  @@index([accountId, transactionDate(sort: Desc)])
+  @@index([status])
+  @@index([categoryId])
+  @@index([transactionDate])
+  @@index([importBatchId])
+  @@map("financial_transactions")
+}
+
+model TransactionApproval {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  subjectType   String   @map("subject_type") @db.VarChar(20)
+  transactionId String?  @map("transaction_id") @db.Uuid
+  transferId    String?  @map("transfer_id") @db.Uuid
+  level         String   @db.VarChar(20)
+  action        String   @db.VarChar(20)
+  actorId       String   @map("actor_id") @db.Uuid
+  notes         String?  @db.VarChar(300)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction FinancialTransaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  transfer    Transfer?             @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  actor       User                  @relation("FinanceApprovalActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([transactionId, createdAt])
+  @@index([transferId, createdAt])
+  @@index([actorId])
+  @@map("transaction_approvals")
+}
+
+model Journal {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  journalNumber       String   @unique @map("journal_number") @db.VarChar(20)
+  journalDate         DateTime @map("journal_date") @db.Date
+  sourceType          String   @map("source_type") @db.VarChar(20)
+  sourceId            String   @map("source_id") @db.Uuid
+  description         String   @db.VarChar(500)
+  reversalOfJournalId String?  @unique @map("reversal_of_journal_id") @db.Uuid
+  postedBy            String   @map("posted_by") @db.Uuid
+  postedAt            DateTime @default(now()) @map("posted_at") @db.Timestamptz(6)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  reversalOf      Journal?         @relation("JournalReversal", fields: [reversalOfJournalId], references: [id], onDelete: Restrict)
+  reversals       Journal[]        @relation("JournalReversal")
+  postedByUser    User             @relation("FinanceJournalPostedBy", fields: [postedBy], references: [id], onDelete: Restrict)
+  lines           JournalLine[]
+  openingBalances OpeningBalance[]
+
+  @@unique([sourceType, sourceId])
+  @@index([journalDate])
+  @@map("journals")
+}
+
+model JournalLine {
+  id           String  @id @default(uuid(7)) @db.Uuid
+  journalId    String  @map("journal_id") @db.Uuid
+  lineNo       Int     @map("line_no") @db.SmallInt
+  coaAccountId String  @map("coa_account_id") @db.Uuid
+  debit        BigInt  @default(0) @db.BigInt
+  credit       BigInt  @default(0) @db.BigInt
+  memo         String? @db.VarChar(200)
+
+  journal    Journal        @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  coaAccount ChartOfAccount @relation(fields: [coaAccountId], references: [id], onDelete: Restrict)
+
+  @@unique([journalId, lineNo])
+  @@index([journalId])
+  @@index([coaAccountId])
+  @@map("journal_lines")
+}
+
+model OpeningBalance {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  accountId  String    @map("account_id") @db.Uuid
+  periodId   String    @map("period_id") @db.Uuid
+  amount     BigInt    @db.BigInt
+  status     String    @default("DRAFT") @db.VarChar(10)
+  notes      String?   @db.VarChar(500)
+  journalId  String?   @unique @map("journal_id") @db.Uuid
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  verifiedBy String?   @map("verified_by") @db.Uuid
+  postedAt   DateTime? @map("posted_at") @db.Timestamptz(6)
+  postedBy   String?   @map("posted_by") @db.Uuid
+  createdBy  String    @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account        FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  period         FinancialPeriod  @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  journal        Journal?         @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  createdByUser  User             @relation("FinanceOpeningBalanceCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  verifiedByUser User?            @relation("FinanceOpeningBalanceVerifiedBy", fields: [verifiedBy], references: [id], onDelete: Restrict)
+  postedByUser   User?            @relation("FinanceOpeningBalancePostedBy", fields: [postedBy], references: [id], onDelete: Restrict)
+
+  @@unique([accountId, periodId])
+  @@map("opening_balances")
 }
 
 model AuditLog {

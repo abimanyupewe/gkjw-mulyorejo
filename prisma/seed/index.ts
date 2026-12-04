@@ -4,6 +4,8 @@ import { PrismaClient } from "../../src/generated/prisma/client";
 import { env } from "../../src/lib/env";
 import {
   administrationTypeSeedData,
+  financeCategorySeedData,
+  financeCoaSeedData,
   memberCategorySeedData,
   ministryCategorySeedData,
   organizationPositionSeedData,
@@ -214,12 +216,71 @@ async function main(): Promise<void> {
           },
         });
       }
+
+      for (const coa of financeCoaSeedData) {
+        await tx.chartOfAccount.upsert({
+          where: { code: coa.code },
+          create: {
+            code: coa.code,
+            name: coa.name,
+            accountType: coa.accountType,
+            normalBalance: coa.normalBalance,
+            isPostable: coa.isPostable,
+            isSystem: coa.isSystem,
+          },
+          update: {
+            name: coa.name,
+            accountType: coa.accountType,
+            normalBalance: coa.normalBalance,
+            isPostable: coa.isPostable,
+            isSystem: coa.isSystem,
+          },
+        });
+      }
+
+      for (const coa of financeCoaSeedData) {
+        if (coa.parentCode) {
+          const parent = await tx.chartOfAccount.findUniqueOrThrow({ where: { code: coa.parentCode } });
+          await tx.chartOfAccount.update({ where: { code: coa.code }, data: { parentId: parent.id } });
+        }
+      }
+
+      for (const category of financeCategorySeedData) {
+        const coa = await tx.chartOfAccount.findUniqueOrThrow({ where: { code: category.coaCode } });
+        await tx.transactionCategory.upsert({
+          where: { code: category.code },
+          create: {
+            code: category.code,
+            name: category.name,
+            type: category.type,
+            coaAccountId: coa.id,
+            sortOrder: category.sortOrder,
+          },
+          update: {
+            name: category.name,
+            type: category.type,
+            coaAccountId: coa.id,
+            sortOrder: category.sortOrder,
+          },
+        });
+      }
+
+      const currentYear = new Date().getFullYear();
+      for (const year of [currentYear - 1, currentYear, currentYear + 1]) {
+        for (let month = 1; month <= 12; month += 1) {
+          await tx.financialPeriod.upsert({
+            where: { periodYear_periodMonth: { periodYear: year, periodMonth: month } },
+            create: { periodYear: year, periodMonth: month, status: "OPEN" },
+            update: {},
+          });
+        }
+      }
     },
     { maxWait: 10_000, timeout: 30_000 },
   );
 
   console.log(
-    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${administrationTypeSeedData.length} jenis administrasi, ${ministryCategorySeedData.length} kategori komisi, ${worshipCategorySeedData.length} kategori ibadah, ${organizationPositionSeedData.length} posisi organisasi.`,
+    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${administrationTypeSeedData.length} jenis administrasi, ${ministryCategorySeedData.length} kategori komisi, ${worshipCategorySeedData.length} kategori ibadah, ${organizationPositionSeedData.length} posisi organisasi, ${financeCoaSeedData.length} COA, ${financeCategorySeedData.length} kategori transaksi, periode 3 tahun.`,
   );
 }
 

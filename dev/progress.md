@@ -1,8 +1,26 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-administration` (dari `development` yang sudah menerima merge events).
+Branch aktif: `feature/backend-finance` (dari `development` yang sudah menerima merge administration).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-04 — Finance selesai (backend core)
+
+- Schema finance ditambahkan: `ChartOfAccount`, `FinancialAccount`, `TransactionCategory`, `FinancialPeriod`, `FinancialImportBatch`, `Transfer`, `FinancialTransaction`, `TransactionApproval`, `Journal`, `JournalLine`, `OpeningBalance`, dan `FinanceIdempotencyKey`; relasi balik ke `User`/`Ministry`.
+- Migration manual diterapkan ke Neon:
+  - `20261204090000_finance` — tabel finance, constraint format/status/nominal, partial unique reversal, sequence nomor, trigger periode/append-only/keseimbangan jurnal, dan view saldo/ringkasan;
+  - `20261204091000_finance_idempotency` — penyimpanan replay `Idempotency-Key` untuk create transaksi dan transfer;
+  - `20261204092000_finance_align_spec` — status periode `REOPENED`, nilai action approval, dan sumber jurnal `ADJUSTMENT` sesuai `data.md`.
+- Seed menambahkan 19 COA dasar, 7 kategori transaksi, periode 3 tahun, dan role `super_admin` untuk `finance.reopen`.
+- Modul `src/modules/finance/`: schema Zod, akun kas, COA, kategori, transaksi (termasuk reversal/adjustment), transfer, jurnal, saldo awal, periode, import CSV/XLSX, laporan summary/by-account/by-category/consolidated/balances, export CSV/XLSX, scope komisi, rate limit, audit, dan serialisasi `BIGINT` ke number.
+- API `/api/v1/finance/*` memakai catch-all route tipis; create transaksi/transfer mewajibkan `Idempotency-Key`, replay mengembalikan resource yang sama, payload berbeda menghasilkan `FIN_IDEMPOTENCY_CONFLICT`.
+- Aturan utama yang diterapkan: jurnal double-entry seimbang, posting hanya setelah `VERIFIED` (di bawah ambang) atau `APPROVED` (≥ ambang), approval transaksi ≥ Rp 5.000.000 oleh `ketua_majelis`, transfer selalu butuh approval, verifikator/approver tidak boleh pembuat, periode tertutup menolak transaksi, reversal menetralkan laporan, dan BK hanya melihat akun komisinya.
+- Verifikasi: `npm test` 17 file/125 test, `npm run lint`, `npm run typecheck`, `npm run build`; smoke service ke Neon mencakup transaksi, approval, reversal, transfer, saldo awal, import, laporan, dan idempotency. Data smoke dibersihkan dan seed dijalankan ulang.
+- Batas slice / belum dikerjakan:
+  - UI `/cms/finance` dan integrasi HTTP dengan database nyata (login/CSRF/session) belum dibuat;
+  - notifikasi finance dan job terjadwal belum ada (menunggu domain `notifications`);
+  - export laporan memakai data agregat; template khusus akuntansi/bank belum ada;
+  - Playwright end-to-end finance belum dijalankan.
 
 ## 2026-12-03 — Administration selesai (slice core)
 

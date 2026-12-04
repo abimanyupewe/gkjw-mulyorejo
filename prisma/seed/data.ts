@@ -565,7 +565,7 @@ export const permissionSeedData = [
   {
     code: "finance.reopen",
     description: "Membuka ulang periode tertutup",
-    roles: [],
+    roles: ["super_admin"],
   },
   {
     code: "content.read",
@@ -767,4 +767,37 @@ export const permissionSeedData = [
     description: "Menghapus file backup dengan retention safeguard",
     roles: [],
   },
+] as const;
+
+// Chart of Accounts dasar. Kode sistem tidak boleh diubah pengguna.
+export const financeCoaSeedData = [
+  { code: "1000", name: "Aset", accountType: "ASSET", normalBalance: "DEBIT", parentCode: null, isPostable: false, isSystem: true },
+  { code: "1100", name: "Kas dan Setara Kas", accountType: "ASSET", normalBalance: "DEBIT", parentCode: "1000", isPostable: false, isSystem: true },
+  { code: "1101", name: "Kas Umum", accountType: "ASSET", normalBalance: "DEBIT", parentCode: "1100", isPostable: true, isSystem: true },
+  { code: "1102", name: "Bank Umum", accountType: "ASSET", normalBalance: "DEBIT", parentCode: "1100", isPostable: true, isSystem: true },
+  { code: "1103", name: "Kas Komisi", accountType: "ASSET", normalBalance: "DEBIT", parentCode: "1100", isPostable: true, isSystem: true },
+  { code: "1200", name: "Piutang", accountType: "ASSET", normalBalance: "DEBIT", parentCode: "1000", isPostable: false, isSystem: true },
+  { code: "2000", name: "Liabilitas", accountType: "LIABILITY", normalBalance: "CREDIT", parentCode: null, isPostable: false, isSystem: true },
+  { code: "2100", name: "Utang", accountType: "LIABILITY", normalBalance: "CREDIT", parentCode: "2000", isPostable: false, isSystem: true },
+  { code: "3000", name: "Ekuitas", accountType: "EQUITY", normalBalance: "CREDIT", parentCode: null, isPostable: false, isSystem: true },
+  { code: "3100", name: "Saldo Dana", accountType: "EQUITY", normalBalance: "CREDIT", parentCode: "3000", isPostable: true, isSystem: true },
+  { code: "4000", name: "Pendapatan", accountType: "REVENUE", normalBalance: "CREDIT", parentCode: null, isPostable: false, isSystem: true },
+  { code: "4100", name: "Persembahan", accountType: "REVENUE", normalBalance: "CREDIT", parentCode: "4000", isPostable: true, isSystem: true },
+  { code: "4200", name: "Donasi", accountType: "REVENUE", normalBalance: "CREDIT", parentCode: "4000", isPostable: true, isSystem: true },
+  { code: "4300", name: "Pendapatan Lain", accountType: "REVENUE", normalBalance: "CREDIT", parentCode: "4000", isPostable: true, isSystem: true },
+  { code: "5000", name: "Beban", accountType: "EXPENSE", normalBalance: "DEBIT", parentCode: null, isPostable: false, isSystem: true },
+  { code: "5100", name: "Beban Operasional", accountType: "EXPENSE", normalBalance: "DEBIT", parentCode: "5000", isPostable: true, isSystem: true },
+  { code: "5200", name: "Beban Pelayanan", accountType: "EXPENSE", normalBalance: "DEBIT", parentCode: "5000", isPostable: true, isSystem: true },
+  { code: "5300", name: "Beban Pembangunan", accountType: "EXPENSE", normalBalance: "DEBIT", parentCode: "5000", isPostable: true, isSystem: true },
+  { code: "5400", name: "Beban Lain", accountType: "EXPENSE", normalBalance: "DEBIT", parentCode: "5000", isPostable: true, isSystem: true },
+] as const;
+
+export const financeCategorySeedData = [
+  { code: "PERSEMBAHAN", name: "Persembahan", type: "INCOME", coaCode: "4100", sortOrder: 10 },
+  { code: "DONASI", name: "Donasi", type: "INCOME", coaCode: "4200", sortOrder: 20 },
+  { code: "PENDAPATAN_LAIN", name: "Pendapatan Lain", type: "INCOME", coaCode: "4300", sortOrder: 30 },
+  { code: "OPERASIONAL", name: "Operasional", type: "EXPENSE", coaCode: "5100", sortOrder: 10 },
+  { code: "PELAYANAN", name: "Pelayanan", type: "EXPENSE", coaCode: "5200", sortOrder: 20 },
+  { code: "PEMBANGUNAN", name: "Pembangunan", type: "EXPENSE", coaCode: "5300", sortOrder: 30 },
+  { code: "BEBAN_LAIN", name: "Beban Lain", type: "EXPENSE", coaCode: "5400", sortOrder: 40 },
 ] as const;

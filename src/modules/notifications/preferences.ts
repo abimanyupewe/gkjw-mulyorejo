@@ -4,8 +4,9 @@ import { getRateLimit, rateLimitHeaders, recordRateLimitFailure } from "@/lib/ra
 import { hashValue } from "@/lib/security/hash";
 import type { AuthSession } from "@/modules/auth/types";
 import {
-  NOTIFICATION_EVENT_TYPES,
   NOTIFICATION_RATE_LIMITS,
+  PARTICIPANT_EVENT_TYPES,
+  PREFERENCE_EVENT_TYPES,
   isMandatoryEvent,
   isNotificationEventType,
 } from "./constants";
@@ -34,9 +35,7 @@ export async function listNotificationPreferences(actor: AuthSession) {
   });
   const savedByEvent = new Map(saved.map((row) => [row.eventType, row]));
 
-  return NOTIFICATION_EVENT_TYPES.filter(
-    (eventType) => eventType !== "MANUAL",
-  ).map((eventType) => {
+  return PREFERENCE_EVENT_TYPES.map((eventType) => {
     const mandatory = isMandatoryEvent(eventType);
     const row = savedByEvent.get(eventType);
 
@@ -71,11 +70,14 @@ export async function updateNotificationPreferences(
       );
     }
 
-    if (isMandatoryEvent(preference.eventType)) {
+    if (
+      isMandatoryEvent(preference.eventType) ||
+      PARTICIPANT_EVENT_TYPES.has(preference.eventType)
+    ) {
       throw new ApiError(
         422,
         "NOTIFICATION_PREFERENCE_MANDATORY",
-        "Preferensi tidak berlaku untuk notifikasi wajib.",
+        "Preferensi tidak berlaku untuk notifikasi ini.",
       );
     }
 

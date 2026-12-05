@@ -15,6 +15,11 @@ const optionalString = z.preprocess(
   z.string().optional(),
 );
 
+const optionalSecret = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.string().min(32).optional(),
+);
+
 const base64Key = z.string().refine(
   (value) => {
     try {
@@ -49,6 +54,7 @@ export const envSchema = z
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
 
     MONITORING_INGEST_TOKEN: z.string().min(32),
+    CRON_SECRET: optionalSecret,
     IP_HASH_SECRET: z.string().regex(/^[a-f0-9]{64}$/i),
 
     SENTRY_DSN: optionalUrl,

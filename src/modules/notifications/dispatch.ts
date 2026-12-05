@@ -15,6 +15,7 @@ import {
   type NotificationRecipientType,
 } from "./constants";
 import {
+  notificationRecipientKey,
   resolveNotificationRecipients,
   type NotificationRecipientSnapshot,
 } from "./recipients";
@@ -43,6 +44,7 @@ export type DispatchNotificationInput = {
   roleCodes?: string[];
   userIds?: string[];
   channels?: NotificationChannel[];
+  bypassRule?: boolean;
   includeMandatoryRecipients?: boolean;
   dedupeKey?: string | null;
   expiresAt?: Date | null;
@@ -154,11 +156,13 @@ async function renderContent(
 export async function dispatchNotification(
   input: DispatchNotificationInput,
 ): Promise<DispatchNotificationResult> {
-  const rule = await prisma.notificationRule.findUnique({
-    where: { eventType: input.eventType },
-  });
+  const rule = input.bypassRule
+    ? null
+    : await prisma.notificationRule.findUnique({
+        where: { eventType: input.eventType },
+      });
 
-  if (!rule || !rule.isActive) {
+  if (!input.bypassRule && (!rule || !rule.isActive)) {
     return {
       notificationId: null,
       recipientCount: 0,
@@ -170,9 +174,10 @@ export async function dispatchNotification(
 
   const channels = (
     input.channels ??
-    rule.channels.filter((channel): channel is NotificationChannel =>
+    rule?.channels.filter((channel): channel is NotificationChannel =>
       isNotificationChannel(channel),
-    )
+    ) ??
+    []
   ).filter((channel, index, values) => values.indexOf(channel) === index);
 
   if (channels.length === 0) {
@@ -207,13 +212,16 @@ export async function dispatchNotification(
     }
   }
 
-  const recipientType = input.recipientType ?? (rule.recipientType as NotificationRecipientType);
+  const recipientType =
+    input.recipientType ??
+    (rule?.recipientType as NotificationRecipientType | undefined) ??
+    "ALL_CMS";
   const resolved = input.recipientSnapshots
     ? input.recipientSnapshots
     : await resolveNotificationRecipients({
         recipientType,
-        roleCodes: input.roleCodes ?? rule.roleCodes,
-        userIds: input.userIds ?? rule.userIds,
+        roleCodes: input.roleCodes ?? rule?.roleCodes ?? [],
+        userIds: input.userIds ?? rule?.userIds ?? [],
         explicitUserIds: input.recipientUserIds,
         includeMandatory: input.includeMandatoryRecipients,
         strict: false,
@@ -229,7 +237,7 @@ export async function dispatchNotification(
   const recipients = [
     ...new Map(
       [...resolved, ...mandatoryRecipients].map((recipient) => [
-        recipient.id,
+        notificationRecipientKey(recipient),
         recipient,
       ]),
     ).values(),
@@ -242,7 +250,11 @@ export async function dispatchNotification(
   const variables = buildVariables(input);
   const content = await renderContent(input, channels, variables);
   const preferences = await loadPreferenceMap(
-    recipients.map((recipient) => recipient.id),
+    recipients.flatMap((recipient) =>
+      recipient.userId === null
+        ? []
+        : [recipient.userId ?? recipient.id],
+    ),
     input.eventType,
   );
 

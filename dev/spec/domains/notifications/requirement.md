@@ -62,8 +62,13 @@ Notifikasi `MANDATORY` selalu dikirim ke seluruh akun aktif `super_admin` dan `a
 | `ROLE_CHANGED` | `MANDATORY` | access | `IN_APP`, `EMAIL` | per perubahan |
 | `WORSHIP_SCHEDULE_UPDATED` | `OPTIONAL` | worship | `IN_APP` | 1/jam per jadwal |
 | `WORSHIP_SCHEDULE_CANCELLED` | `OPTIONAL` | worship | `IN_APP`, `EMAIL` | per jadwal |
+| `EVENT_PUBLISHED` | `OPTIONAL` | events | `IN_APP` | per event |
 | `EVENT_SCHEDULE_UPDATED` | `OPTIONAL` | events | `IN_APP` | 1/jam per event |
 | `EVENT_CANCELLED` | `OPTIONAL` | events | `IN_APP`, `EMAIL` | per event |
+| `EVENT_PARTICIPANT_SCHEDULE_CHANGED` | `OPTIONAL` | events | `EMAIL` | 1/jam per event dan peserta |
+| `EVENT_PARTICIPANT_CANCELLED` | `OPTIONAL` | events | `EMAIL` | per event dan peserta |
+| `EVENT_REGISTRATION_CONFIRMED` | `OPTIONAL` | events | `EMAIL` | per peserta |
+| `EVENT_PARTICIPANT_CONFIRMED` | `OPTIONAL` | events | `EMAIL` | per peserta |
 | `CONTACT_MESSAGE_RECEIVED` | `OPTIONAL` | contact | `IN_APP` | 1/jam per pesan? tidak; per pesan |
 | `REPORT_READY` | `OPTIONAL` | reporting | `IN_APP` | per report run |
 | `MANUAL` | `MANUAL` | AG | pilihan | tidak ada |

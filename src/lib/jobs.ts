@@ -1,0 +1,141 @@
+import { randomUUID } from "node:crypto";
+import { ApiError } from "@/lib/api/errors";
+import { env } from "@/lib/env";
+import { autoCompletePastEvents } from "@/modules/events/jobs";
+import { processNotificationEmailQueue } from "@/modules/notifications/dispatch";
+
+export const SCHEDULED_JOBS = [
+  "notifications-email",
+  "events-auto-complete",
+  "daily",
+] as const;
+
+export type ScheduledJob = (typeof SCHEDULED_JOBS)[number];
+
+const LOCK_TTL_SECONDS = 10 * 60;
+
+type JobLock = { key: string; token: string };
+
+export function isScheduledJob(value: string): value is ScheduledJob {
+  return (SCHEDULED_JOBS as readonly string[]).includes(value);
+}
+
+async function redisCommand(command: Array<string | number>): Promise<unknown> {
+  let response: Response;
+
+  try {
+    response = await fetch(env.UPSTASH_REDIS_REST_URL.replace(/\/$/, ""), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.UPSTASH_REDIS_REST_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(command),
+      cache: "no-store",
+      signal: AbortSignal.timeout(3_000),
+    });
+  } catch {
+    throw new ApiError(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "Layanan scheduler sedang tidak tersedia.",
+    );
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "Layanan scheduler sedang tidak tersedia.",
+    );
+  }
+
+  const payload = (await response.json()) as {
+    result?: unknown;
+    error?: string;
+  };
+
+  if (payload.error) {
+    throw new ApiError(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "Layanan scheduler sedang tidak tersedia.",
+    );
+  }
+
+  return payload.result;
+}
+
+async function acquireJobLock(): Promise<JobLock | null> {
+  const key = "jobs:lock:global";
+  const token = randomUUID();
+  const result = await redisCommand([
+    "SET",
+    key,
+    token,
+    "NX",
+    "EX",
+    LOCK_TTL_SECONDS,
+  ]);
+
+  return result === "OK" ? { key, token } : null;
+}
+
+async function releaseJobLock(lock: JobLock): Promise<void> {
+  try {
+    await redisCommand([
+      "EVAL",
+      "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+      "1",
+      lock.key,
+      lock.token,
+    ]);
+  } catch (error) {
+    console.error("Scheduler lock release failed", {
+      key: lock.key,
+      error,
+    });
+  }
+}
+
+async function runUnlocked(job: ScheduledJob) {
+  if (job === "notifications-email") {
+    return {
+      job,
+      result: await processNotificationEmailQueue(),
+    };
+  }
+
+  if (job === "events-auto-complete") {
+    return {
+      job,
+      result: await autoCompletePastEvents(),
+    };
+  }
+
+  const email = await processNotificationEmailQueue();
+  const events = await autoCompletePastEvents();
+
+  return {
+    job,
+    result: { email, events },
+  };
+}
+
+export async function runScheduledJob(job: ScheduledJob) {
+  const lock = await acquireJobLock();
+
+  if (!lock) {
+    return {
+      job,
+      skipped: true,
+      reason: "locked" as const,
+    };
+  }
+
+  try {
+    return await runUnlocked(job);
+  } finally {
+    await releaseJobLock(lock);
+  }
+}

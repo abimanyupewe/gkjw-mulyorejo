@@ -1,8 +1,24 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-notifications` (dari `development` yang sudah menerima merge finance).
+Branch aktif: `feature/backend-scheduler-and-event-notifications` (dari `development` yang sudah menerima merge finance).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-05 — Scheduler dan notifikasi peserta event
+
+- Scheduler internal ditambahkan di `GET/POST /api/v1/internal/jobs` dengan Bearer `CRON_SECRET`. Job yang tersedia: `notifications-email`, `events-auto-complete`, dan `daily`; eksekusi memakai lock Upstash `SET NX EX` 10 menit agar dua pemanggil tidak menjalankan job yang sama bersamaan.
+- `processNotificationEmailQueue` sekarang dapat dipanggil scheduler; retry email tetap memakai backoff 1/5/30 menit dan audit `NOTIFICATION_EMAIL_RETRIED`.
+- Job `autoCompletePastEvents` menandai event `PUBLISHED` sebagai `COMPLETED` bila seluruh jadwal WIB sudah lewat. Update memakai `updateMany` dengan syarat status masih `PUBLISHED`, sehingga idempoten; audit `EVENT_COMPLETED` ditulis dengan metadata `automatic: true`.
+- Notifikasi peserta event ditambahkan untuk pemicu: event dipublikasikan (in-app CMS), jadwal `PUBLISHED` berubah (email peserta `REGISTERED`/`CONFIRMED`), event dibatalkan (email seluruh peserta non-`CANCELLED`), pendaftaran berhasil (email), dan status peserta menjadi `CONFIRMED` (email).
+- Notifikasi peserta dibuat per peserta agar personalisasi `recipientName` dan delivery log per email; kegagalan notifikasi tidak menggagalkan transaksi utama. Penerima tanpa email tetap dicatat dengan delivery `SKIPPED`/`NO_EMAIL`.
+- Lapisan notifications diperluas dengan penerima eksternal (`userId = null`), event type peserta, template email baru, dan bypass rule untuk email transaksional. Migration `20261205090000_notification_external_recipients` mengizinkan penerima eksternal tanpa email dan menambah unique index email eksternal per notifikasi.
+- Seed menjadi 23 template dan 13 rule; template peserta: `EVENT_PARTICIPANT_SCHEDULE_CHANGED`, `EVENT_PARTICIPANT_CANCELLED`, `EVENT_REGISTRATION_CONFIRMED`, dan `EVENT_PARTICIPANT_CONFIRMED`.
+- Verifikasi: `npm run lint`, `npm run typecheck`, `npm test` 20 file/158 test, dan `npm run build` lolos; `prisma migrate status` up to date. Smoke Neon memverifikasi 2 peserta (satu beremail, satu tanpa email) menghasilkan 2 notifikasi, delivery `PENDING` untuk email dan `SKIPPED`/`NO_EMAIL` untuk tanpa email, serta dedupe tidak membuat notifikasi baru pada pemanggilan kedua. Data smoke dibersihkan.
+- Belum dikerjakan:
+  - notifikasi event saat jadwal ditambah/dihapus belum dipicu; baru perubahan jadwal yang ada;
+  - jadwal cron produksi (mis. Vercel Cron) belum didaftarkan; endpoint harus dipanggil dengan `Authorization: Bearer <CRON_SECRET>`;
+  - email nyata via Resend untuk notifikasi peserta belum diuji end-to-end;
+  - notifikasi administrasi, finance, kontak, laporan, dan error sistem masih menunggu integrasi domain terkait.
 
 ## 2026-12-04 — Notifications selesai (backend core)
 

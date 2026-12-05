@@ -98,8 +98,9 @@ Dedupe:
 
 Constraint:
 
-- `UNIQUE (notification_id, user_id)` — user_id null tidak unik; gunakan `UNIQUE (notification_id, lower(user_email))`? Cukup service.
-- `CHECK (user_id IS NOT NULL OR user_email IS NOT NULL)`.
+- `UNIQUE (notification_id, user_id)` — user_id null tidak unik.
+- `UNIQUE (notification_id, lower(user_email)) WHERE user_id IS NULL AND user_email IS NOT NULL` — mencegah duplikasi penerima eksternal beremail dalam satu notifikasi.
+- `CHECK (user_id IS NOT NULL OR user_email IS NOT NULL OR char_length(user_label) >= 1)` — penerima eksternal tanpa email tetap dicatat agar delivery `SKIPPED`/`NO_EMAIL` dapat diaudit.
 
 Index:
 

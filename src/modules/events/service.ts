@@ -13,6 +13,7 @@ import type { AuthSession } from "@/modules/auth/types";
 import { requirePermission } from "@/modules/auth/session";
 import { recordAuditBestEffort } from "@/modules/audit-log/service";
 import { dispatchNotificationBestEffort } from "@/modules/notifications/dispatch";
+import { notifyEventParticipants } from "./notifications";
 import {
   dateOnlyToUtc,
   formatDateOnly,
@@ -1085,7 +1086,23 @@ export async function publishEvent(
 
   invalidatePublicCache();
 
-  return buildEventDetail(id);
+  const detail = await buildEventDetail(id);
+
+  await dispatchNotificationBestEffort({
+    eventType: "EVENT_PUBLISHED",
+    module: "events",
+    entityType: "event",
+    entityId: id,
+    dedupeKey: `event_published:${id}`,
+    linkUrl: `/cms/events/${id}`,
+    variables: {
+      entityName: detail.title,
+      action: "Event dipublikasikan",
+      link: `/cms/events/${id}`,
+    },
+  });
+
+  return detail;
 }
 
 export async function completeEvent(
@@ -1205,6 +1222,7 @@ export async function cancelEvent(
 
     return {
       eventTitle: existing.title,
+      eventSlug: existing.slug,
       cancelledParticipants: cancelled.count,
       notificationsQueued,
     };
@@ -1241,13 +1259,28 @@ export async function cancelEvent(
     },
   });
 
+  const participantNotifications = await notifyEventParticipants({
+    event: {
+      id,
+      title: result.eventTitle,
+      slug: result.eventSlug,
+    },
+    eventType: "EVENT_PARTICIPANT_CANCELLED",
+    action: `Alasan pembatalan: ${input.reason}`,
+    dedupeKeyPrefix: "event_participant_cancelled",
+    where: {
+      status: "CANCELLED",
+      cancelReason: "EVENT_CANCELLED",
+    },
+  });
+
   invalidatePublicCache();
 
   return {
     id,
     status: "CANCELLED",
     cancelledParticipants: result.cancelledParticipants,
-    notificationsQueued: result.notificationsQueued,
+    notificationsQueued: participantNotifications.queued,
   };
 }
 
@@ -1430,6 +1463,7 @@ export async function updateEventSchedule(
       updated,
       changedFields,
       eventTitle: event.title,
+      eventSlug: event.slug,
       notifyChanged:
         event.status === "PUBLISHED" &&
         changedFields.some((field) =>
@@ -1438,7 +1472,7 @@ export async function updateEventSchedule(
     };
   });
 
-  const notificationsQueued = result.notifyChanged
+  let notificationsQueued = result.notifyChanged
     ? await countNotifyableParticipants(eventId)
     : 0;
 
@@ -1459,6 +1493,8 @@ export async function updateEventSchedule(
   });
 
   if (result.notifyChanged) {
+    const scheduleSummary = `${formatDateOnly(result.updated.scheduleDate)} ${formatTimeOnly(result.updated.startTime)}–${formatTimeOnly(result.updated.endTime)}${result.updated.location ? ` di ${result.updated.location}` : ""}`;
+
     await dispatchNotificationBestEffort({
       eventType: "EVENT_SCHEDULE_UPDATED",
       module: "events",
@@ -1472,6 +1508,21 @@ export async function updateEventSchedule(
         link: `/cms/events/${eventId}`,
       },
     });
+
+    const participantNotifications = await notifyEventParticipants({
+      event: {
+        id: eventId,
+        title: result.eventTitle,
+        slug: result.eventSlug,
+      },
+      eventType: "EVENT_PARTICIPANT_SCHEDULE_CHANGED",
+      action: `Jadwal baru: ${scheduleSummary}.`,
+      dedupeKeyPrefix: "event_participant_schedule_changed",
+      dedupeKeySuffix: new Date().toISOString().slice(0, 13),
+      where: { status: { in: ["REGISTERED", "CONFIRMED"] } },
+    });
+
+    notificationsQueued = participantNotifications.queued;
   }
 
   invalidatePublicCache();
@@ -1943,7 +1994,12 @@ export async function addEventParticipant(
       data: { updatedAt: now },
     });
 
-    return participant;
+    return {
+      participant,
+      eventTitle: event.title,
+      eventSlug: event.slug,
+      eventStatus: event.status,
+    };
   });
 
   await recordAuditBestEffort({
@@ -1952,18 +2008,42 @@ export async function addEventParticipant(
     action: "EVENT_PARTICIPANT_ADDED",
     module: "events",
     entityType: "event_participant",
-    entityId: created.id,
+    entityId: created.participant.id,
     description: "Menambahkan peserta event",
     metadata: {
       eventId,
-      participantId: created.id,
-      participantStatus: created.status,
+      participantId: created.participant.id,
+      participantStatus: created.participant.status,
     },
   });
 
+  if (
+    created.eventStatus === "PUBLISHED" &&
+    (created.participant.status === "REGISTERED" ||
+      created.participant.status === "CONFIRMED")
+  ) {
+    await notifyEventParticipants({
+      event: {
+        id: eventId,
+        title: created.eventTitle,
+        slug: created.eventSlug,
+      },
+      eventType:
+        created.participant.status === "CONFIRMED"
+          ? "EVENT_PARTICIPANT_CONFIRMED"
+          : "EVENT_REGISTRATION_CONFIRMED",
+      action: "Peserta terdaftar pada kegiatan.",
+      dedupeKeyPrefix:
+        created.participant.status === "CONFIRMED"
+          ? "event_participant_confirmed"
+          : "event_registration_confirmed",
+      participantIds: [created.participant.id],
+    });
+  }
+
   invalidatePublicCache();
 
-  return toEventParticipant(created, { includeConfidential: true });
+  return toEventParticipant(created.participant, { includeConfidential: true });
 }
 
 export async function updateEventParticipantStatus(
@@ -2054,7 +2134,14 @@ export async function updateEventParticipantStatus(
       data: { updatedAt: now },
     });
 
-    return { updated, fromStatus: participant.status, reason };
+    return {
+      updated,
+      fromStatus: participant.status,
+      reason,
+      eventTitle: event.title,
+      eventSlug: event.slug,
+      eventStatus: event.status,
+    };
   });
 
   await recordAuditBestEffort({
@@ -2079,6 +2166,20 @@ export async function updateEventParticipantStatus(
       ...(result.reason ? { reason: result.reason } : {}),
     },
   });
+
+  if (result.eventStatus === "PUBLISHED" && input.status === "CONFIRMED") {
+    await notifyEventParticipants({
+      event: {
+        id: eventId,
+        title: result.eventTitle,
+        slug: result.eventSlug,
+      },
+      eventType: "EVENT_PARTICIPANT_CONFIRMED",
+      action: "Status peserta dikonfirmasi.",
+      dedupeKeyPrefix: "event_participant_confirmed",
+      participantIds: [participantId],
+    });
+  }
 
   invalidatePublicCache();
 
@@ -2352,6 +2453,18 @@ export async function registerPublicEventParticipant(
       participantId: created.id,
       participantStatus: created.status,
     },
+  });
+
+  await notifyEventParticipants({
+    event: {
+      id: event.id,
+      title: event.title,
+      slug: event.slug,
+    },
+    eventType: "EVENT_REGISTRATION_CONFIRMED",
+    action: "Pendaftaran Anda telah diterima.",
+    dedupeKeyPrefix: "event_registration_confirmed",
+    participantIds: [created.id],
   });
 
   invalidatePublicCache();

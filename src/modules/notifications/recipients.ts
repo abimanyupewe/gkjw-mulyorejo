@@ -4,10 +4,40 @@ import { ApiError } from "@/lib/api/errors";
 import { MAX_RECIPIENTS, type NotificationRecipientType } from "./constants";
 
 export type NotificationRecipientSnapshot = {
+  /**
+   * ID pengguna untuk penerima CMS. Untuk penerima eksternal, nilai ini adalah
+   * kunci stabil dan `userId` harus diisi null.
+   */
   id: string;
+  userId?: string | null;
   label: string;
   email: string | null;
 };
+
+export function externalRecipientSnapshot(input: {
+  id: string;
+  label: string;
+  email: string | null;
+}): NotificationRecipientSnapshot {
+  return {
+    id: `external:${input.id}`,
+    userId: null,
+    label: input.label.slice(0, 100),
+    email: input.email ? input.email.trim().toLowerCase() : null,
+  };
+}
+
+export function notificationRecipientKey(
+  recipient: Pick<NotificationRecipientSnapshot, "id" | "userId" | "email">,
+): string {
+  if (recipient.userId === null) {
+    return recipient.email
+      ? `email:${recipient.email.toLowerCase()}`
+      : `external:${recipient.id}`;
+  }
+
+  return `user:${recipient.userId ?? recipient.id}`;
+}
 
 type RecipientInput = {
   recipientType: NotificationRecipientType;

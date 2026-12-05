@@ -4,7 +4,10 @@ import type {
   NotificationEventType,
   NotificationPriority,
 } from "./constants";
-import type { NotificationRecipientSnapshot } from "./recipients";
+import {
+  notificationRecipientKey,
+  type NotificationRecipientSnapshot,
+} from "./recipients";
 
 export type PreferenceSnapshot = {
   inAppEnabled: boolean;
@@ -132,37 +135,56 @@ export async function createNotificationRows(
         templateId: input.templateId ?? null,
         createdById: input.createdById ?? null,
         expiresAt: input.expiresAt ?? null,
-        recipients: {
-          create: input.recipients.map((recipient) => ({
-            userId: recipient.id,
-            userLabel: recipient.label,
-            userEmail: recipient.email,
-          })),
-        },
       },
-      select: {
-        id: true,
-        recipients: { select: { id: true, userId: true } },
-      },
+      select: { id: true },
     });
 
-    const recipientIdByUser = new Map(
-      notification.recipients.flatMap((recipient) =>
-        recipient.userId ? [[recipient.userId, recipient.id] as const] : [],
-      ),
-    );
+    const recipientRows = await tx.notificationRecipient.createManyAndReturn({
+      data: input.recipients.map((recipient) => ({
+        notificationId: notification.id,
+        userId:
+          recipient.userId === undefined ? recipient.id : recipient.userId,
+        userLabel: recipient.label,
+        userEmail: recipient.email,
+      })),
+      select: { id: true, userId: true, userEmail: true },
+    });
+
+    const recipientIdByKey = new Map<string, string>();
+    const recipientsWithoutKey: string[] = [];
+
+    for (const row of recipientRows) {
+      if (row.userId) {
+        recipientIdByKey.set(`user:${row.userId}`, row.id);
+      } else if (row.userEmail) {
+        recipientIdByKey.set(`email:${row.userEmail.toLowerCase()}`, row.id);
+      } else {
+        recipientsWithoutKey.push(row.id);
+      }
+    }
+
     const logs = input.recipients.flatMap((recipient) => {
-      const recipientId = recipientIdByUser.get(recipient.id);
+      const key = notificationRecipientKey(recipient);
+      const recipientId =
+        recipientIdByKey.get(key) ??
+        (recipient.userId === null && !recipient.email
+          ? recipientsWithoutKey.shift()
+          : undefined);
 
       if (!recipientId) {
         return [];
       }
 
+      const preferenceKey =
+        recipient.userId === null
+          ? null
+          : (recipient.userId ?? recipient.id);
+
       return deliveryLogsFor(
         recipient,
         channels,
         input.isMandatory,
-        input.preferences.get(recipient.id),
+        preferenceKey ? input.preferences.get(preferenceKey) : undefined,
         now,
       ).map((log) => ({
         notificationId: notification.id,
@@ -175,7 +197,7 @@ export async function createNotificationRows(
       await tx.notificationDeliveryLog.createMany({ data: logs });
     }
 
-    return notification;
+    return { id: notification.id };
   });
 
   return {

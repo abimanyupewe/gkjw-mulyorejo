@@ -226,71 +226,79 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  roles                          UserRole[]                 @relation("UserRoles")
-  assignedRoles                  UserRole[]                 @relation("UserRoleAssignedBy")
-  roleHistories                  UserRoleHistory[]          @relation("UserRoleHistoryUser")
-  actedRoleHistories             UserRoleHistory[]          @relation("UserRoleHistoryActor")
+  roles                          UserRole[]                     @relation("UserRoles")
+  assignedRoles                  UserRole[]                     @relation("UserRoleAssignedBy")
+  roleHistories                  UserRoleHistory[]              @relation("UserRoleHistoryUser")
+  actedRoleHistories             UserRoleHistory[]              @relation("UserRoleHistoryActor")
   sessions                       Session[]
   loginHistories                 LoginHistory[]
-  accountTokens                  AccountToken[]             @relation("AccountTokenUser")
-  createdAccountTokens           AccountToken[]             @relation("AccountTokenCreatedBy")
+  accountTokens                  AccountToken[]                 @relation("AccountTokenUser")
+  createdAccountTokens           AccountToken[]                 @relation("AccountTokenCreatedBy")
   scopes                         UserScope[]
-  membersCreated                 Member[]                   @relation("MemberCreatedBy")
-  membersUpdated                 Member[]                   @relation("MemberUpdatedBy")
+  membersCreated                 Member[]                       @relation("MemberCreatedBy")
+  membersUpdated                 Member[]                       @relation("MemberUpdatedBy")
   memberStatusChanges            MemberStatusHistory[]
   churchTransfers                ChurchTransfer[]
-  deathConfirmations             DeathConfirmation[]        @relation("DeathConfirmedBy")
-  familiesCreated                Family[]                   @relation("FamilyCreatedBy")
-  familiesUpdated                Family[]                   @relation("FamilyUpdatedBy")
-  familyMembersCreated           FamilyMember[]             @relation("FamilyMemberCreatedBy")
-  organizationPeriodsCreated     OrganizationPeriod[]       @relation("OrganizationPeriodCreatedBy")
-  organizationPeriodsUpdated     OrganizationPeriod[]       @relation("OrganizationPeriodUpdatedBy")
-  organizationAssignmentsCreated OrganizationAssignment[]   @relation("OrganizationAssignmentCreatedBy")
-  organizationAssignmentsEnded   OrganizationAssignment[]   @relation("OrganizationAssignmentEndedBy")
-  pastorAssignmentsCreated       PastorAssignment[]         @relation("PastorAssignmentCreatedBy")
-  ministriesCreated              Ministry[]                 @relation("MinistryCreatedBy")
-  ministriesUpdated              Ministry[]                 @relation("MinistryUpdatedBy")
-  ministryMembershipsCreated     MinistryMembership[]       @relation("MinistryMembershipCreatedBy")
-  ministryAssignmentsCreated     MinistryAssignment[]       @relation("MinistryAssignmentCreatedBy")
-  worshipSchedulesCreated        WorshipSchedule[]          @relation("WorshipScheduleCreatedBy")
-  worshipSchedulesUpdated        WorshipSchedule[]          @relation("WorshipScheduleUpdatedBy")
-  worshipOfficersCreated         WorshipOfficer[]           @relation("WorshipOfficerCreatedBy")
-  scheduleRevisions              ScheduleRevision[]         @relation("ScheduleRevisionActor")
-  worshipAttendanceRecorded      WorshipAttendanceSummary[] @relation("WorshipAttendanceRecordedBy")
-  worshipAttendanceUpdated       WorshipAttendanceSummary[] @relation("WorshipAttendanceUpdatedBy")
-  eventsCreated                  Event[]                    @relation("EventCreatedBy")
-  eventsUpdated                  Event[]                    @relation("EventUpdatedBy")
-  eventRegistrationsUpdated      EventRegistration[]        @relation("EventRegistrationUpdatedBy")
-  eventParticipantsCreated       EventParticipant[]         @relation("EventParticipantCreatedBy")
-  administrationsCreated         Administration[]           @relation("AdministrationCreatedBy")
-  administrationsUpdated         Administration[]           @relation("AdministrationUpdatedBy")
-  administrationsVerified        Administration[]           @relation("AdministrationVerifiedBy")
-  administrationsApproved        Administration[]           @relation("AdministrationApprovedBy")
-  administrationsIssued          Administration[]           @relation("AdministrationIssuedBy")
-  administrationDocuments        AdministrationDocument[]   @relation("AdministrationDocumentUploadedBy")
-  administrationHistories        AdministrationHistory[]    @relation("AdministrationHistoryActor")
-  financeCoaCreated              ChartOfAccount[]           @relation("FinanceCoaCreatedBy")
-  financeCoaUpdated              ChartOfAccount[]           @relation("FinanceCoaUpdatedBy")
-  financeAccountsCreated         FinancialAccount[]         @relation("FinanceAccountCreatedBy")
-  financeAccountsUpdated         FinancialAccount[]         @relation("FinanceAccountUpdatedBy")
-  financeCategoriesCreated       TransactionCategory[]      @relation("FinanceCategoryCreatedBy")
-  financeCategoriesUpdated       TransactionCategory[]      @relation("FinanceCategoryUpdatedBy")
-  financePeriodsClosed           FinancialPeriod[]          @relation("FinancePeriodClosedBy")
-  financePeriodsReopened         FinancialPeriod[]          @relation("FinancePeriodReopenedBy")
-  financeTransactionsCreated     FinancialTransaction[]     @relation("FinanceTransactionCreatedBy")
-  financeTransactionsVerified    FinancialTransaction[]     @relation("FinanceTransactionVerifiedBy")
-  financeTransactionsApproved    FinancialTransaction[]     @relation("FinanceTransactionApprovedBy")
-  financeTransactionsPosted      FinancialTransaction[]     @relation("FinanceTransactionPostedBy")
-  financeTransfersCreated        Transfer[]                 @relation("FinanceTransferCreatedBy")
-  financeTransfersVerified       Transfer[]                 @relation("FinanceTransferVerifiedBy")
-  financeTransfersApproved       Transfer[]                 @relation("FinanceTransferApprovedBy")
-  financeTransfersPosted         Transfer[]                 @relation("FinanceTransferPostedBy")
-  financeApprovals               TransactionApproval[]      @relation("FinanceApprovalActor")
-  financeJournalsPosted          Journal[]                  @relation("FinanceJournalPostedBy")
-  financeOpeningBalancesCreated  OpeningBalance[]           @relation("FinanceOpeningBalanceCreatedBy")
-  financeOpeningBalancesVerified OpeningBalance[]           @relation("FinanceOpeningBalanceVerifiedBy")
-  financeOpeningBalancesPosted   OpeningBalance[]           @relation("FinanceOpeningBalancePostedBy")
-  financeImportBatchesCreated    FinancialImportBatch[]     @relation("FinanceImportBatchCreatedBy")
+  deathConfirmations             DeathConfirmation[]            @relation("DeathConfirmedBy")
+  familiesCreated                Family[]                       @relation("FamilyCreatedBy")
+  familiesUpdated                Family[]                       @relation("FamilyUpdatedBy")
+  familyMembersCreated           FamilyMember[]                 @relation("FamilyMemberCreatedBy")
+  organizationPeriodsCreated     OrganizationPeriod[]           @relation("OrganizationPeriodCreatedBy")
+  organizationPeriodsUpdated     OrganizationPeriod[]           @relation("OrganizationPeriodUpdatedBy")
+  organizationAssignmentsCreated OrganizationAssignment[]       @relation("OrganizationAssignmentCreatedBy")
+  organizationAssignmentsEnded   OrganizationAssignment[]       @relation("OrganizationAssignmentEndedBy")
+  pastorAssignmentsCreated       PastorAssignment[]             @relation("PastorAssignmentCreatedBy")
+  ministriesCreated              Ministry[]                     @relation("MinistryCreatedBy")
+  ministriesUpdated              Ministry[]                     @relation("MinistryUpdatedBy")
+  ministryMembershipsCreated     MinistryMembership[]           @relation("MinistryMembershipCreatedBy")
+  ministryAssignmentsCreated     MinistryAssignment[]           @relation("MinistryAssignmentCreatedBy")
+  worshipSchedulesCreated        WorshipSchedule[]              @relation("WorshipScheduleCreatedBy")
+  worshipSchedulesUpdated        WorshipSchedule[]              @relation("WorshipScheduleUpdatedBy")
+  worshipOfficersCreated         WorshipOfficer[]               @relation("WorshipOfficerCreatedBy")
+  scheduleRevisions              ScheduleRevision[]             @relation("ScheduleRevisionActor")
+  worshipAttendanceRecorded      WorshipAttendanceSummary[]     @relation("WorshipAttendanceRecordedBy")
+  worshipAttendanceUpdated       WorshipAttendanceSummary[]     @relation("WorshipAttendanceUpdatedBy")
+  eventsCreated                  Event[]                        @relation("EventCreatedBy")
+  eventsUpdated                  Event[]                        @relation("EventUpdatedBy")
+  eventRegistrationsUpdated      EventRegistration[]            @relation("EventRegistrationUpdatedBy")
+  eventParticipantsCreated       EventParticipant[]             @relation("EventParticipantCreatedBy")
+  administrationsCreated         Administration[]               @relation("AdministrationCreatedBy")
+  administrationsUpdated         Administration[]               @relation("AdministrationUpdatedBy")
+  administrationsVerified        Administration[]               @relation("AdministrationVerifiedBy")
+  administrationsApproved        Administration[]               @relation("AdministrationApprovedBy")
+  administrationsIssued          Administration[]               @relation("AdministrationIssuedBy")
+  administrationDocuments        AdministrationDocument[]       @relation("AdministrationDocumentUploadedBy")
+  administrationHistories        AdministrationHistory[]        @relation("AdministrationHistoryActor")
+  financeCoaCreated              ChartOfAccount[]               @relation("FinanceCoaCreatedBy")
+  financeCoaUpdated              ChartOfAccount[]               @relation("FinanceCoaUpdatedBy")
+  financeAccountsCreated         FinancialAccount[]             @relation("FinanceAccountCreatedBy")
+  financeAccountsUpdated         FinancialAccount[]             @relation("FinanceAccountUpdatedBy")
+  financeCategoriesCreated       TransactionCategory[]          @relation("FinanceCategoryCreatedBy")
+  financeCategoriesUpdated       TransactionCategory[]          @relation("FinanceCategoryUpdatedBy")
+  financePeriodsClosed           FinancialPeriod[]              @relation("FinancePeriodClosedBy")
+  financePeriodsReopened         FinancialPeriod[]              @relation("FinancePeriodReopenedBy")
+  financeTransactionsCreated     FinancialTransaction[]         @relation("FinanceTransactionCreatedBy")
+  financeTransactionsVerified    FinancialTransaction[]         @relation("FinanceTransactionVerifiedBy")
+  financeTransactionsApproved    FinancialTransaction[]         @relation("FinanceTransactionApprovedBy")
+  financeTransactionsPosted      FinancialTransaction[]         @relation("FinanceTransactionPostedBy")
+  financeTransfersCreated        Transfer[]                     @relation("FinanceTransferCreatedBy")
+  financeTransfersVerified       Transfer[]                     @relation("FinanceTransferVerifiedBy")
+  financeTransfersApproved       Transfer[]                     @relation("FinanceTransferApprovedBy")
+  financeTransfersPosted         Transfer[]                     @relation("FinanceTransferPostedBy")
+  financeApprovals               TransactionApproval[]          @relation("FinanceApprovalActor")
+  financeJournalsPosted          Journal[]                      @relation("FinanceJournalPostedBy")
+  financeOpeningBalancesCreated  OpeningBalance[]               @relation("FinanceOpeningBalanceCreatedBy")
+  financeOpeningBalancesVerified OpeningBalance[]               @relation("FinanceOpeningBalanceVerifiedBy")
+  financeOpeningBalancesPosted   OpeningBalance[]               @relation("FinanceOpeningBalancePostedBy")
+  financeImportBatchesCreated    FinancialImportBatch[]         @relation("FinanceImportBatchCreatedBy")
+  notificationsCreated           Notification[]                 @relation("NotificationCreatedBy")
+  notificationRecipients         NotificationRecipient[]        @relation("NotificationRecipientUser")
+  notificationTemplatesCreated   NotificationTemplate[]         @relation("NotificationTemplateCreatedBy")
+  notificationTemplatesUpdated   NotificationTemplate[]         @relation("NotificationTemplateUpdatedBy")
+  notificationRevisionsChanged   NotificationTemplateRevision[] @relation("NotificationTemplateRevisionChangedBy")
+  notificationRulesCreated       NotificationRule[]             @relation("NotificationRuleCreatedBy")
+  notificationRulesUpdated       NotificationRule[]             @relation("NotificationRuleUpdatedBy")
+  notificationPreferences        NotificationPreference[]
 
   @@index([status])
   @@index([fullName])
@@ -1620,4 +1628,160 @@ model AuditLogAccess {
   @@index([actorUserId, createdAt(sort: Desc)])
   @@index([accessType, createdAt(sort: Desc)])
   @@map("audit_log_accesses")
+}
+
+model NotificationTemplate {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  code        String   @db.VarChar(50)
+  channel     String   @db.VarChar(10)
+  name        String   @db.VarChar(100)
+  subject     String?  @db.VarChar(150)
+  body        String   @db.VarChar(5000)
+  isActive    Boolean  @default(true) @map("is_active")
+  isMandatory Boolean  @default(false) @map("is_mandatory")
+  createdById String?  @map("created_by") @db.Uuid
+  updatedById String?  @map("updated_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy User? @relation("NotificationTemplateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User? @relation("NotificationTemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  revisions     NotificationTemplateRevision[]
+  notifications Notification[]
+
+  @@unique([code, channel])
+  @@index([channel, isActive])
+  @@index([isMandatory])
+  @@map("notification_templates")
+}
+
+model NotificationTemplateRevision {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  templateId     String   @map("template_id") @db.Uuid
+  revisionNumber Int      @map("revision_number")
+  subject        String?  @db.VarChar(150)
+  body           String   @db.VarChar(5000)
+  changedById    String?  @map("changed_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  template  NotificationTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  changedBy User?                @relation("NotificationTemplateRevisionChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@unique([templateId, revisionNumber])
+  @@index([templateId, revisionNumber(sort: Desc)])
+  @@map("notification_template_revisions")
+}
+
+model Notification {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  eventType   String    @map("event_type") @db.VarChar(50)
+  module      String    @db.VarChar(40)
+  entityType  String?   @map("entity_type") @db.VarChar(50)
+  entityId    String?   @map("entity_id") @db.Uuid
+  title       String    @db.VarChar(150)
+  body        String    @db.VarChar(2000)
+  linkUrl     String?   @map("link_url") @db.VarChar(1000)
+  priority    String    @default("NORMAL") @db.VarChar(10)
+  isMandatory Boolean   @default(false) @map("is_mandatory")
+  dedupeKey   String?   @unique @map("dedupe_key") @db.VarChar(200)
+  dedupeHits  Int       @default(1) @map("dedupe_hits")
+  templateId  String?   @map("template_id") @db.Uuid
+  createdById String?   @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(6)
+
+  template  NotificationTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  createdBy User?                 @relation("NotificationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  recipients   NotificationRecipient[]
+  deliveryLogs NotificationDeliveryLog[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([eventType, createdAt(sort: Desc)])
+  @@index([module, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("notifications")
+}
+
+model NotificationRecipient {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  notificationId String    @map("notification_id") @db.Uuid
+  userId         String?   @map("user_id") @db.Uuid
+  userLabel      String    @map("user_label") @db.VarChar(100)
+  userEmail      String?   @map("user_email") @db.VarChar(254)
+  readAt         DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user         User?        @relation("NotificationRecipientUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  deliveryLogs NotificationDeliveryLog[]
+
+  @@unique([notificationId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, readAt])
+  @@index([notificationId])
+  @@map("notification_recipients")
+}
+
+model NotificationRule {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  eventType     String   @unique @map("event_type") @db.VarChar(50)
+  name          String   @db.VarChar(100)
+  isActive      Boolean  @default(true) @map("is_active")
+  isMandatory   Boolean  @default(false) @map("is_mandatory")
+  channels      String[] @default([])
+  recipientType String   @default("ROLE") @map("recipient_type") @db.VarChar(20)
+  roleCodes     String[] @default([]) @map("role_codes")
+  userIds       String[] @default([]) @map("user_ids") @db.Uuid
+  conditions    Json     @default("{}") @db.JsonB
+  createdById   String?  @map("created_by") @db.Uuid
+  updatedById   String?  @map("updated_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy User? @relation("NotificationRuleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User? @relation("NotificationRuleUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([isActive])
+  @@map("notification_rules")
+}
+
+model NotificationDeliveryLog {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  notificationId    String    @map("notification_id") @db.Uuid
+  recipientId       String    @map("recipient_id") @db.Uuid
+  channel           String    @db.VarChar(10)
+  status            String    @default("PENDING") @db.VarChar(10)
+  providerMessageId String?   @map("provider_message_id") @db.VarChar(200)
+  errorCode         String?   @map("error_code") @db.VarChar(100)
+  errorMessage      String?   @map("error_message") @db.VarChar(500)
+  attempts          Int       @default(0) @db.SmallInt
+  lastAttemptAt     DateTime? @map("last_attempt_at") @db.Timestamptz(6)
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  notification Notification          @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  recipient    NotificationRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, recipientId, channel])
+  @@index([status, createdAt])
+  @@index([notificationId])
+  @@index([recipientId])
+  @@map("notification_delivery_logs")
+}
+
+model NotificationPreference {
+  userId       String   @map("user_id") @db.Uuid
+  eventType    String   @map("event_type") @db.VarChar(50)
+  inAppEnabled Boolean  @default(true) @map("in_app_enabled")
+  emailEnabled Boolean  @default(true) @map("email_enabled")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, eventType])
+  @@index([eventType])
+  @@map("notification_preferences")
 }

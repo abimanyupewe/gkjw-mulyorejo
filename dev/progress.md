@@ -1,8 +1,31 @@
 # Progress — Backend Foundation
 
-Branch aktif: `feature/backend-finance` (dari `development` yang sudah menerima merge administration).
+Branch aktif: `feature/backend-notifications` (dari `development` yang sudah menerima merge finance).
 Sumber kebenaran: `dev/spec/`; arsip: `dev/doc/`.
 Format: entri terbaru di atas.
+
+## 2026-12-04 — Notifications selesai (backend core)
+
+- Schema notifikasi ditambahkan: `NotificationTemplate`, `NotificationTemplateRevision`, `Notification`, `NotificationRecipient`, `NotificationRule`, `NotificationDeliveryLog`, dan `NotificationPreference`; relasi balik ke `User` untuk pembuat template/rule dan penerima.
+- Migration `20261204062743_notifications` diterapkan ke Neon: tabel notifikasi, constraint kanal/status/prioritas/panjang teks/link, partial index unread, trigger revisi template append-only, dan trigger rule wajib yang tidak dapat diubah/dihapus.
+- Seed menambahkan 17 template dan 12 rule notifikasi. Template wajib mencakup `BACKUP_FAILED`, `RESTORE_FAILED`, `SYSTEM_ERROR_REPEATED`, `ACCOUNT_INVITED`, `PASSWORD_RESET`, dan `ROLE_CHANGED`; template opsional mencakup perubahan/pembatalan ibadah dan event, kontak, serta laporan. Seed idempotent dan tidak menimpa template/rule yang sudah diubah.
+- Modul `src/modules/notifications` dibuat:
+  - renderer variabel allowlist (`actorName`, `eventType`, `entityType`, `entityName`, `action`, `occurredAt`, `link`, `churchName`, `recipientName`) dengan escape HTML;
+  - dispatch event, dedupe key, prioritas `CRITICAL` untuk notifikasi wajib, preferensi per pengguna, delivery log `IN_APP`/`EMAIL`, dan worker retry email maksimal 3 kali dengan backoff 1/5/30 menit;
+  - template CRUD + revisi append-only + preview + test email; rule list/update; preferensi; notifikasi milik pengguna; notifikasi manual; dan daftar delivery log dengan email tersamar;
+  - rate limit baca/mutasi/kirim manual/test email, audit untuk perubahan template/rule, kirim manual, retry email, dan read-all.
+- API `/api/v1/notifications/*`, `/api/v1/notification-templates/*`, `/api/v1/notification-rules/*`, dan `/api/v1/notification-delivery-logs` memakai route tipis dengan session, permission, CSRF, dan origin guard.
+- Integrasi awal:
+  - perubahan role mengirim `ROLE_CHANGED` ke pengguna terkait dan seluruh `super_admin`/`admin_gereja`;
+  - update/cancel jadwal event dan ibadah mengirim notifikasi dengan dedupe per jam/per resource.
+- Verifikasi: `npm test` 19 file/155 test, `npm run lint`, `npm run typecheck`, dan `npm run build` lolos. Smoke service ke Neon mencakup dispatch wajib, dedupe, delivery log, list/unread/mark-read, preferensi, preview template, rule seed, dan delivery log; data smoke dibersihkan.
+- Batas slice / belum dikerjakan:
+  - cron/endpoint scheduler untuk `processNotificationEmailQueue` dan auto-complete event lampau belum dijadwalkan; worker saat ini berupa service yang siap dipanggil scheduler;
+  - notifikasi administrasi/finance, pesan kontak, laporan siap, backup/restore, dan error sistem belum memanggil dispatch karena domain sumber belum ada atau belum diintegrasikan;
+  - notifikasi peserta event (pendaftaran/pembatalan) belum dikirim ke peserta; `notificationsQueued` pada event masih berupa hitungan peserta yang dapat dinotifikasi, bukan delivery nyata;
+  - aktivasi akun dan reset password masih memakai pengiriman email langsung; integrasi ke `ACCOUNT_INVITED`/`PASSWORD_RESET` ditunda sampai worker email terjadwal agar alur auth tidak bergantung pada antrean yang belum diproses;
+  - UI lonceng/halaman notifikasi CMS dan halaman pengaturan template/rule belum dibuat;
+  - pengiriman email nyata via Resend belum diuji end-to-end; smoke hanya memverifikasi antrean delivery log.
 
 ## 2026-12-04 — Finance selesai (backend core)
 

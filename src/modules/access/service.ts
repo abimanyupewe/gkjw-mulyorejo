@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api/errors";
 import { getPagination, paginationMeta } from "@/lib/api/pagination";
 import { requirePermission } from "@/modules/auth/session";
 import { recordAuditBestEffort } from "@/modules/audit-log/service";
+import { dispatchNotificationBestEffort } from "@/modules/notifications/dispatch";
 import { toPublicRole, toPublicUser } from "@/modules/auth/serializers";
 import { generateUniqueUsername } from "@/modules/auth/username";
 import {
@@ -655,6 +656,24 @@ export async function assignRoles(
           newValue: nextCodes.sort().join(","),
         },
       ],
+    });
+
+    await dispatchNotificationBestEffort({
+      eventType: "ROLE_CHANGED",
+      module: "access",
+      entityType: "user",
+      entityId: id,
+      recipientSnapshots: [
+        { id, label: user.fullName, email: user.email },
+      ],
+      includeMandatoryRecipients: true,
+      variables: {
+        recipientName: user.fullName,
+        actorName: actor.user.fullName,
+        entityName: "Akun CMS",
+        action: "Role akun berubah",
+        link: "/cms/users",
+      },
     });
   }
 

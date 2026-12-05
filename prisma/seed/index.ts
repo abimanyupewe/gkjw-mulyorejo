@@ -13,6 +13,11 @@ import {
   roleSeedData,
   worshipCategorySeedData,
 } from "./data";
+import {
+  notificationRuleSeedData,
+  notificationTemplateSeedData,
+  seedNotifications,
+} from "./notifications";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
@@ -275,12 +280,14 @@ async function main(): Promise<void> {
           });
         }
       }
+
+      await seedNotifications(tx);
     },
     { maxWait: 10_000, timeout: 30_000 },
   );
 
   console.log(
-    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${administrationTypeSeedData.length} jenis administrasi, ${ministryCategorySeedData.length} kategori komisi, ${worshipCategorySeedData.length} kategori ibadah, ${organizationPositionSeedData.length} posisi organisasi, ${financeCoaSeedData.length} COA, ${financeCategorySeedData.length} kategori transaksi, periode 3 tahun.`,
+    `Seed selesai: ${roleSeedData.length} role, ${permissionSeedData.length} permission, ${memberCategorySeedData.length} kategori anggota, ${administrationTypeSeedData.length} jenis administrasi, ${ministryCategorySeedData.length} kategori komisi, ${worshipCategorySeedData.length} kategori ibadah, ${organizationPositionSeedData.length} posisi organisasi, ${financeCoaSeedData.length} COA, ${financeCategorySeedData.length} kategori transaksi, ${notificationTemplateSeedData.length} template notifikasi, ${notificationRuleSeedData.length} rule notifikasi, periode 3 tahun.`,
   );
 }
 

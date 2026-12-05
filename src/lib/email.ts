@@ -9,8 +9,14 @@ type SendEmailInput = {
 
 export type SendEmailResult = {
   ok: boolean;
+  providerMessageId?: string;
+  errorCode?: string;
   error?: string;
 };
+
+function trimError(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").slice(0, 500);
+}
 
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   try {
@@ -33,14 +39,31 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     });
 
     if (!response.ok) {
-      return { ok: false, error: `Resend HTTP ${response.status}` };
+      return {
+        ok: false,
+        errorCode: "EMAIL_PROVIDER_ERROR",
+        error: trimError(`Resend HTTP ${response.status}`),
+      };
     }
 
-    return { ok: true };
+    const payload = (await response.json().catch(() => null)) as
+      | { id?: unknown }
+      | null;
+    const providerMessageId =
+      payload && typeof payload.id === "string" ? payload.id.slice(0, 200) : undefined;
+
+    return { ok: true, providerMessageId };
   } catch (error) {
+    const isAbort =
+      error instanceof Error &&
+      (error.name === "AbortError" || error.name === "TimeoutError");
+
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "Email gagal dikirim.",
+      errorCode: isAbort ? "EMAIL_PROVIDER_TIMEOUT" : "EMAIL_PROVIDER_UNAVAILABLE",
+      error: trimError(
+        error instanceof Error ? error.message : "Email gagal dikirim.",
+      ),
     };
   }
 }

@@ -162,6 +162,20 @@ const METADATA_KEYS = new Set([
   "threshold",
   "reversalOfTransactionId",
   "reason",
+
+  "notificationId",
+  "recipientCount",
+  "channel",
+  "channels",
+  "templateId",
+  "templateCode",
+  "revisionNumber",
+  "ruleId",
+  "eventType",
+  "deliveryLogId",
+  "attempts",
+  "updated",
+  "errorCode",
 ]);
 
 const SENSITIVE_FIELD_PATTERN =

@@ -12,6 +12,7 @@ import { hashValue } from "@/lib/security/hash";
 import type { AuthSession } from "@/modules/auth/types";
 import { requirePermission } from "@/modules/auth/session";
 import { recordAuditBestEffort } from "@/modules/audit-log/service";
+import { dispatchNotificationBestEffort } from "@/modules/notifications/dispatch";
 import {
   dateOnlyToUtc,
   formatDateOnly,
@@ -1000,6 +1001,22 @@ export async function updateEvent(
     },
   });
 
+  if (result.updated.status === "PUBLISHED") {
+    await dispatchNotificationBestEffort({
+      eventType: "EVENT_SCHEDULE_UPDATED",
+      module: "events",
+      entityType: "event",
+      entityId: id,
+      dedupeKey: `event_updated:${id}:${new Date().toISOString().slice(0, 13)}`,
+      linkUrl: `/cms/events/${id}`,
+      variables: {
+        entityName: result.updated.title,
+        action: "Periksa perubahan event",
+        link: `/cms/events/${id}`,
+      },
+    });
+  }
+
   invalidatePublicCache();
 
   return buildEventDetail(id);
@@ -1187,6 +1204,7 @@ export async function cancelEvent(
     });
 
     return {
+      eventTitle: existing.title,
       cancelledParticipants: cancelled.count,
       notificationsQueued,
     };
@@ -1206,6 +1224,20 @@ export async function cancelEvent(
       statusTo: "CANCELLED",
       cancelledParticipants: result.cancelledParticipants,
       notificationsQueued: result.notificationsQueued,
+    },
+  });
+
+  await dispatchNotificationBestEffort({
+    eventType: "EVENT_CANCELLED",
+    module: "events",
+    entityType: "event",
+    entityId: id,
+    dedupeKey: `event_cancelled:${id}`,
+    linkUrl: `/cms/events/${id}`,
+    variables: {
+      entityName: result.eventTitle,
+      action: "Event dibatalkan",
+      link: `/cms/events/${id}`,
     },
   });
 
@@ -1397,6 +1429,7 @@ export async function updateEventSchedule(
     return {
       updated,
       changedFields,
+      eventTitle: event.title,
       notifyChanged:
         event.status === "PUBLISHED" &&
         changedFields.some((field) =>
@@ -1424,6 +1457,22 @@ export async function updateEventSchedule(
       notificationsQueued,
     },
   });
+
+  if (result.notifyChanged) {
+    await dispatchNotificationBestEffort({
+      eventType: "EVENT_SCHEDULE_UPDATED",
+      module: "events",
+      entityType: "event",
+      entityId: eventId,
+      dedupeKey: `event_updated:${eventId}:${new Date().toISOString().slice(0, 13)}`,
+      linkUrl: `/cms/events/${eventId}`,
+      variables: {
+        entityName: result.eventTitle,
+        action: "Jadwal event berubah",
+        link: `/cms/events/${eventId}`,
+      },
+    });
+  }
 
   invalidatePublicCache();
 

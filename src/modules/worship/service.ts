@@ -13,6 +13,7 @@ import { hashValue } from "@/lib/security/hash";
 import type { AuthSession } from "@/modules/auth/types";
 import { requirePermission } from "@/modules/auth/session";
 import { recordAuditBestEffort } from "@/modules/audit-log/service";
+import { dispatchNotificationBestEffort } from "@/modules/notifications/dispatch";
 import {
   dateOnlyToUtc,
   formatDateOnly,
@@ -1280,6 +1281,25 @@ export async function updateSchedule(
     },
   });
 
+  if (result.notified) {
+    const entityName =
+      result.schedule.theme ?? result.schedule.category.name;
+
+    await dispatchNotificationBestEffort({
+      eventType: "WORSHIP_SCHEDULE_UPDATED",
+      module: "worship",
+      entityType: "worship_schedule",
+      entityId: id,
+      dedupeKey: `worship_updated:${id}:${new Date().toISOString().slice(0, 13)}`,
+      linkUrl: `/cms/worship/schedules/${id}`,
+      variables: {
+        entityName,
+        action: "Jadwal ibadah diperbarui",
+        link: `/cms/worship/schedules/${id}`,
+      },
+    });
+  }
+
   invalidatePublicCache();
 
   return {
@@ -1486,6 +1506,20 @@ export async function cancelSchedule(
             revisionNumber: result.revision.revisionNumber,
           }
         : {}),
+    },
+  });
+
+  await dispatchNotificationBestEffort({
+    eventType: "WORSHIP_SCHEDULE_CANCELLED",
+    module: "worship",
+    entityType: "worship_schedule",
+    entityId: id,
+    dedupeKey: `worship_cancelled:${id}`,
+    linkUrl: `/cms/worship/schedules/${id}`,
+    variables: {
+      entityName: result.schedule.theme ?? result.schedule.category.name,
+      action: "Jadwal ibadah dibatalkan",
+      link: `/cms/worship/schedules/${id}`,
     },
   });
 
